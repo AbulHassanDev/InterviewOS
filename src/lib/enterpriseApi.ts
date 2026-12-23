@@ -1,3 +1,4 @@
+import { auth } from './firebase';
 import type {
   CandidateDecision,
   CandidateEvaluation,
@@ -9,13 +10,38 @@ import type {
   WorkspaceMember,
 } from '../types/enterprise';
 
-async function entRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+function makeIdempotencyKey(prefix = 'bill'): string {
+  const rand =
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID().replace(/-/g, '')
+      : `${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+  return `${prefix}_${rand}`;
+}
+
+async function entRequest<T>(
+  path: string,
+  options: RequestInit = {},
+  extraHeaders?: Record<string, string>
+): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...((options.headers as Record<string, string> | undefined) || {}),
+    ...(extraHeaders || {}),
+  };
+
+  const user = auth.currentUser;
+  if (user) {
+    try {
+      const token = await user.getIdToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+    } catch {
+      // let server reject with 401 if auth required
+    }
+  }
+
   const res = await fetch(`/api/v1/enterprise${path}`, {
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
+    headers,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -71,6 +97,8 @@ export function lookupInviteApi(code: string): Promise<{
 
 export function submitCandidateEvaluationApi(payload: {
   pipelineId: string;
+  inviteCode?: string;
+  integrityConsented?: true;
   candidateName: string;
   candidateEmail: string;
   durationSeconds: number;
@@ -84,10 +112,14 @@ export function submitCandidateEvaluationApi(payload: {
   codeArtifact?: string;
   integrityReport: CandidateEvaluation['integrityReport'];
 }): Promise<{ evaluation: CandidateEvaluation }> {
-  return entRequest('/candidates/submit', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
+  return entRequest(
+    '/candidates/submit',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+    payload.inviteCode ? { 'x-invite-code': payload.inviteCode } : undefined
+  );
 }
 
 export function updateCandidateDecisionApi(
@@ -100,14 +132,38 @@ export function updateCandidateDecisionApi(
   });
 }
 
+export function createBillingCheckoutApi(
+  tier: EnterprisePlanTier,
+  idempotencyKey = makeIdempotencyKey('chk')
+): Promise<{
+  session: { id: string; tier: EnterprisePlanTier; status: string; idempotencyKey: string };
+  billingMode: 'stub' | 'webhook';
+  duplicate: boolean;
+  message: string;
+}> {
+  return entRequest(
+    '/billing/checkout',
+    {
+      method: 'POST',
+      body: JSON.stringify({ tier }),
+    },
+    { 'Idempotency-Key': idempotencyKey }
+  );
+}
+
 export function updatePlanTierApi(
   tier: EnterprisePlanTier,
-  actorName: string
-): Promise<{ workspace: EnterpriseWorkspace }> {
-  return entRequest('/billing/plan', {
-    method: 'POST',
-    body: JSON.stringify({ tier, actorName }),
-  });
+  actorName: string,
+  idempotencyKey = makeIdempotencyKey('plan')
+): Promise<{ workspace: EnterpriseWorkspace; duplicate?: boolean; billingMode?: 'stub' | 'webhook' }> {
+  return entRequest(
+    '/billing/plan',
+    {
+      method: 'POST',
+      body: JSON.stringify({ tier, actorName }),
+    },
+    { 'Idempotency-Key': idempotencyKey }
+  );
 }
 
 export function inviteMemberApi(payload: {

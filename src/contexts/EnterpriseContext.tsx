@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { useApp } from './AppContext';
 import {
+  createBillingCheckoutApi,
   createPipelineApi,
   deletePipelineApi,
   fetchEnterpriseSnapshot,
@@ -26,6 +28,7 @@ interface EnterpriseContextValue {
   pipelines: HiringPipeline[];
   candidates: CandidateEvaluation[];
   stats: EnterpriseOverviewStats | null;
+  billingMode: 'stub' | 'webhook';
   activeRole: EnterpriseRole;
   setActiveRole: (role: EnterpriseRole) => void;
   selectedPipelineId: string | null;
@@ -42,7 +45,8 @@ interface EnterpriseContextValue {
   submitEvaluation: (
     payload: Parameters<typeof submitCandidateEvaluationApi>[0]
   ) => Promise<CandidateEvaluation>;
-  changePlanTier: (tier: EnterprisePlanTier, actorName: string) => Promise<void>;
+  startCheckout: (tier: EnterprisePlanTier) => Promise<{ message: string; billingMode: 'stub' | 'webhook' }>;
+  changePlanTier: (tier: EnterprisePlanTier, actorName: string, idempotencyKey?: string) => Promise<void>;
   inviteMember: (payload: Parameters<typeof inviteMemberApi>[0]) => Promise<void>;
   setMemberRole: (memberId: string, role: EnterpriseRole) => Promise<void>;
   patchPolicies: (payload: Parameters<typeof updateWorkspacePoliciesApi>[0]) => Promise<void>;
@@ -54,16 +58,27 @@ interface EnterpriseContextValue {
 const EnterpriseContext = createContext<EnterpriseContextValue | null>(null);
 
 export function EnterpriseProvider({ children }: { children: React.ReactNode }) {
+  const { firebaseUser, authReady } = useApp();
   const [workspace, setWorkspace] = useState<EnterpriseWorkspace | null>(null);
   const [pipelines, setPipelines] = useState<HiringPipeline[]>([]);
   const [candidates, setCandidates] = useState<CandidateEvaluation[]>([]);
   const [stats, setStats] = useState<EnterpriseOverviewStats | null>(null);
+  const [billingMode, setBillingMode] = useState<'stub' | 'webhook'>('stub');
   const [activeRole, setActiveRole] = useState<EnterpriseRole>('admin');
   const [selectedPipelineId, setSelectedPipelineId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refreshEnterprise = useCallback(async () => {
+    if (!firebaseUser) {
+      setWorkspace(null);
+      setPipelines([]);
+      setCandidates([]);
+      setStats(null);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -72,16 +87,22 @@ export function EnterpriseProvider({ children }: { children: React.ReactNode }) 
       setPipelines(snap.pipelines);
       setCandidates(snap.candidates);
       setStats(snap.stats);
+      if (snap.billingMode) setBillingMode(snap.billingMode);
+      const matched = snap.workspace.members.find(
+        (m) => m.active && m.email.toLowerCase() === (firebaseUser.email || '').toLowerCase()
+      );
+      if (matched) setActiveRole(matched.role);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load enterprise workspace.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [firebaseUser]);
 
   useEffect(() => {
+    if (!authReady) return;
     void refreshEnterprise();
-  }, [refreshEnterprise]);
+  }, [authReady, refreshEnterprise]);
 
   const createPipeline = useCallback(
     async (payload: Parameters<typeof createPipelineApi>[0]) => {
@@ -125,9 +146,14 @@ export function EnterpriseProvider({ children }: { children: React.ReactNode }) 
     [refreshEnterprise]
   );
 
+  const startCheckout = useCallback(async (tier: EnterprisePlanTier) => {
+    const res = await createBillingCheckoutApi(tier);
+    return { message: res.message, billingMode: res.billingMode };
+  }, []);
+
   const changePlanTier = useCallback(
-    async (tier: EnterprisePlanTier, actorName: string) => {
-      await updatePlanTierApi(tier, actorName);
+    async (tier: EnterprisePlanTier, actorName: string, idempotencyKey?: string) => {
+      await updatePlanTierApi(tier, actorName, idempotencyKey);
       await refreshEnterprise();
     },
     [refreshEnterprise]
@@ -168,6 +194,7 @@ export function EnterpriseProvider({ children }: { children: React.ReactNode }) 
         pipelines,
         candidates,
         stats,
+        billingMode,
         activeRole,
         setActiveRole,
         selectedPipelineId,
@@ -180,6 +207,7 @@ export function EnterpriseProvider({ children }: { children: React.ReactNode }) 
         removePipeline,
         setCandidateDecision,
         submitEvaluation,
+        startCheckout,
         changePlanTier,
         inviteMember,
         setMemberRole,

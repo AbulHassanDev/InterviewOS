@@ -13,6 +13,15 @@
     "adaptiveVerificationEnabled": true,
     "members": [
       {
+        "id": "mem_owner_bootstrap",
+        "name": "Workspace Owner",
+        "email": "j3446885@gmail.com",
+        "role": "admin",
+        "title": "Workspace Owner",
+        "addedAt": "2026-12-23T11:12:46.064Z",
+        "active": true
+      },
+      {
         "id": "mem_admin_1",
         "name": "Elena Brooks",
         "email": "elena.brooks@interviewos.talent",
@@ -943,5 +952,7 @@
         }
       }
     }
-  ]
+  ],
+  "processedIdempotencyKeys": [],
+  "billingCheckoutSessions": []
 }

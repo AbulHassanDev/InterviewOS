@@ -51,7 +51,9 @@ function InterviewOSRouter() {
   if (inviteCode) {
     return (
       <MotionConfig reducedMotion={profile?.reducedMotion ? 'always' : 'user'}>
-        <CandidateInvitePortal inviteCode={inviteCode} onExitPortal={handleExitInvite} />
+        <ErrorBoundary scope="view" resetKey={inviteCode}>
+          <CandidateInvitePortal inviteCode={inviteCode} onExitPortal={handleExitInvite} />
+        </ErrorBoundary>
       </MotionConfig>
     );
   }
@@ -123,9 +125,11 @@ function InterviewOSRouter() {
         <LandingPage />
       ) : (
         <WorkspaceShell>
-          <AnimatePresence mode="wait">
-            <PageTransition viewKey={activeView}>{renderView()}</PageTransition>
-          </AnimatePresence>
+          <ErrorBoundary scope="view" resetKey={activeView}>
+            <AnimatePresence mode="wait">
+              <PageTransition viewKey={activeView}>{renderView()}</PageTransition>
+            </AnimatePresence>
+          </ErrorBoundary>
         </WorkspaceShell>
       )}
     </MotionConfig>

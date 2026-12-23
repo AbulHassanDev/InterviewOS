@@ -17,13 +17,26 @@ import {
   type WorkspaceMember,
 } from '../src/types/enterprise';
 
+import { BOOTSTRAP_ADMIN_EMAIL } from './security';
+
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const STORE_PATH = path.join(DATA_DIR, 'enterprise-store.json');
+
+export interface BillingCheckoutRecord {
+  id: string;
+  tier: EnterprisePlanTier;
+  status: 'stub_ready' | 'completed';
+  idempotencyKey: string;
+  actorEmail: string;
+  createdAt: string;
+}
 
 interface StoreData {
   workspace: EnterpriseWorkspace;
   pipelines: HiringPipeline[];
   candidates: CandidateEvaluation[];
+  processedIdempotencyKeys: string[];
+  billingCheckoutSessions: BillingCheckoutRecord[];
 }
 
 function makeId(prefix: string): string {
@@ -577,26 +590,76 @@ function createInitialSeed(): StoreData {
     },
   ];
 
-  return { workspace, pipelines, candidates };
+  return {
+    workspace,
+    pipelines,
+    candidates,
+    processedIdempotencyKeys: [],
+    billingCheckoutSessions: [],
+  };
 }
 
 let cachedStore: StoreData | null = null;
+
+function ensureBootstrapAdmin(data: StoreData): boolean {
+  const existing = data.workspace.members.find(
+    (m) => m.email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase()
+  );
+  if (existing) {
+    let changed = false;
+    if (existing.role !== 'admin') {
+      existing.role = 'admin';
+      changed = true;
+    }
+    if (!existing.active) {
+      existing.active = true;
+      changed = true;
+    }
+    return changed;
+  }
+  data.workspace.members.unshift({
+    id: 'mem_owner_bootstrap',
+    name: 'Workspace Owner',
+    email: BOOTSTRAP_ADMIN_EMAIL.toLowerCase(),
+    role: 'admin',
+    title: 'Workspace Owner',
+    addedAt: new Date().toISOString(),
+    active: true,
+  });
+  return true;
+}
 
 function ensureStoreLoaded(): StoreData {
   if (cachedStore) return cachedStore;
   try {
     if (fs.existsSync(STORE_PATH)) {
       const raw = fs.readFileSync(STORE_PATH, 'utf8');
-      const parsed = JSON.parse(raw) as StoreData;
+      const parsed = JSON.parse(raw) as Partial<StoreData>;
       if (parsed?.workspace && Array.isArray(parsed.pipelines) && Array.isArray(parsed.candidates)) {
-        cachedStore = parsed;
+        const loaded: StoreData = {
+          workspace: parsed.workspace,
+          pipelines: parsed.pipelines,
+          candidates: parsed.candidates,
+          processedIdempotencyKeys: Array.isArray(parsed.processedIdempotencyKeys)
+            ? parsed.processedIdempotencyKeys
+            : [],
+          billingCheckoutSessions: Array.isArray(parsed.billingCheckoutSessions)
+            ? parsed.billingCheckoutSessions
+            : [],
+        };
+        if (ensureBootstrapAdmin(loaded)) {
+          persistStore(loaded);
+        }
+        cachedStore = loaded;
         return cachedStore;
       }
     }
   } catch (err) {
     console.error('[enterprise-store] Failed to read persisted store, regenerating seed:', err);
   }
-  cachedStore = createInitialSeed();
+  const seeded = createInitialSeed();
+  ensureBootstrapAdmin(seeded);
+  cachedStore = seeded;
   persistStore(cachedStore);
   return cachedStore;
 }
@@ -614,6 +677,19 @@ function persistStore(data: StoreData): void {
   }
 }
 
+export function getBillingMode(): 'stub' | 'webhook' {
+  return process.env.BILLING_MODE === 'webhook' ? 'webhook' : 'stub';
+}
+
+export function resolveMemberRole(email: string): EnterpriseRole {
+  const clean = email.trim().toLowerCase();
+  if (!clean) return 'candidate';
+  if (clean === BOOTSTRAP_ADMIN_EMAIL.toLowerCase()) return 'admin';
+  const data = ensureStoreLoaded();
+  const member = data.workspace.members.find((m) => m.active && m.email.toLowerCase() === clean);
+  return member ? member.role : 'candidate';
+}
+
 export function getEnterpriseSnapshot(): EnterpriseSnapshot {
   const data = ensureStoreLoaded();
   const sortedCandidates = [...data.candidates].sort((a, b) => {
@@ -625,6 +701,7 @@ export function getEnterpriseSnapshot(): EnterpriseSnapshot {
     pipelines: data.pipelines,
     candidates: sortedCandidates,
     stats: computeStats(data),
+    billingMode: getBillingMode(),
   };
 }
 
@@ -720,6 +797,8 @@ export function findPipelineByInviteCode(code: string): {
 
 export const SubmitCandidateSchema = z.object({
   pipelineId: z.string().min(2).max(80),
+  inviteCode: z.string().min(3).max(80).optional(),
+  integrityConsented: z.literal(true).optional(),
   candidateName: z.string().min(1).max(120),
   candidateEmail: z.string().email().max(160),
   durationSeconds: z.number().int().min(0).max(14_400).default(0),
@@ -797,28 +876,85 @@ export const SubmitCandidateSchema = z.object({
 });
 
 export function recordCandidateEvaluation(
-  input: z.infer<typeof SubmitCandidateSchema>
-): CandidateEvaluation {
+  input: z.infer<typeof SubmitCandidateSchema>,
+  options?: { requireActiveInvite?: boolean }
+): { ok: true; evaluation: CandidateEvaluation } | { ok: false; code: string; message: string; status: number } {
   const data = ensureStoreLoaded();
-  const pipeline = data.pipelines.find((p) => p.id === input.pipelineId) || data.pipelines[0];
+
+  const pipeline = options?.requireActiveInvite
+    ? data.pipelines.find(
+        (p) =>
+          p.status === 'active' &&
+          p.id === input.pipelineId &&
+          input.inviteCode &&
+          p.inviteCode.toLowerCase() === input.inviteCode.trim().toLowerCase()
+      )
+    : data.pipelines.find((p) => p.id === input.pipelineId);
+
+  if (!pipeline) {
+    return {
+      ok: false,
+      status: options?.requireActiveInvite ? 403 : 404,
+      code: options?.requireActiveInvite ? 'INVALID_INVITE' : 'PIPELINE_NOT_FOUND',
+      message: options?.requireActiveInvite
+        ? 'Active interview invite code does not match this pipeline.'
+        : 'Target hiring pipeline was not found.',
+    };
+  }
+
+  // Server-verifiable consent gate: require valid consentCapturedAt timestamp
+  const consentDate = new Date(input.integrityReport.consentCapturedAt);
+  if (
+    !Number.isFinite(consentDate.getTime()) ||
+    Math.abs(Date.now() - consentDate.getTime()) > 24 * 60 * 60 * 1000
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'CONSENT_INVALID',
+      message: 'A valid, recent session consent timestamp is required to submit an integrity report.',
+    };
+  }
+
+  // Enforce webcam opt-out: strip any presence flags if candidate did not opt in to webcam checks
+  const webcamOptedIn = Boolean(input.integrityReport.webcamOptedIn);
+  const sanitizedEvents = webcamOptedIn
+    ? input.integrityReport.events
+    : input.integrityReport.events.filter((e) => e.type !== 'face_absent' && e.type !== 'multi_face');
+  const sanitizedCounts = {
+    ...input.integrityReport.counts,
+    presenceFlags: webcamOptedIn ? input.integrityReport.counts.presenceFlags : 0,
+  };
+
+  // Recompute rubric consistency server-side
+  const serverOverallScore = input.rubricScores.length
+    ? Math.max(
+        0,
+        Math.min(
+          100,
+          Math.round(
+            (input.rubricScores.reduce((sum, r) => sum + r.score, 0) / input.rubricScores.length) * 20
+          )
+        )
+      )
+    : Math.max(0, Math.min(100, Math.round(input.overallScore)));
+
   const decision: CandidateDecision =
-    input.integrityReport.riskLevel === 'high'
+    input.integrityReport.riskLevel === 'high' || input.integrityReport.riskLevel === 'medium'
       ? 'review_needed'
-      : input.integrityReport.riskLevel === 'medium'
-      ? 'review_needed'
-      : input.overallScore >= 85
+      : serverOverallScore >= 85
       ? 'shortlisted'
       : 'pending';
 
   const evaluation: CandidateEvaluation = {
     id: makeId('cand'),
-    pipelineId: pipeline ? pipeline.id : input.pipelineId,
-    pipelineTitle: pipeline ? pipeline.title : 'AI Technical Interview',
+    pipelineId: pipeline.id,
+    pipelineTitle: pipeline.title,
     candidateName: input.candidateName.trim(),
     candidateEmail: input.candidateEmail.trim().toLowerCase(),
     status: 'completed',
     decision,
-    overallScore: Math.round(input.overallScore),
+    overallScore: serverOverallScore,
     durationSeconds: input.durationSeconds,
     submittedAt: new Date().toISOString(),
     personaUsed: input.personaUsed,
@@ -828,7 +964,12 @@ export function recordCandidateEvaluation(
     summaryRewrite: input.summaryRewrite,
     transcript: input.transcript,
     codeArtifact: input.codeArtifact,
-    integrityReport: input.integrityReport as IntegrityReport & { events: IntegritySignalEvent[] },
+    integrityReport: {
+      ...input.integrityReport,
+      webcamOptedIn,
+      events: sanitizedEvents,
+      counts: sanitizedCounts,
+    } as IntegrityReport & { events: IntegritySignalEvent[] },
   };
 
   data.candidates.unshift(evaluation);
@@ -837,7 +978,7 @@ export function recordCandidateEvaluation(
     data.workspace.interviewCreditsUsed + 1
   );
   persistStore(data);
-  return evaluation;
+  return { ok: true, evaluation };
 }
 
 export function updateCandidateDecision(
@@ -852,22 +993,61 @@ export function updateCandidateDecision(
   return cand;
 }
 
-export function changeWorkspacePlan(tier: EnterprisePlanTier, actorName: string): EnterpriseWorkspace {
+export function createBillingCheckoutSession(params: {
+  tier: EnterprisePlanTier;
+  actorEmail: string;
+  idempotencyKey: string;
+}): { session: BillingCheckoutRecord; duplicate: boolean } {
   const data = ensureStoreLoaded();
+  const existing = data.billingCheckoutSessions.find(
+    (s) => s.idempotencyKey === params.idempotencyKey
+  );
+  if (existing) {
+    return { session: existing, duplicate: true };
+  }
+  const session: BillingCheckoutRecord = {
+    id: makeId('chk'),
+    tier: params.tier,
+    status: getBillingMode() === 'stub' ? 'stub_ready' : 'completed',
+    idempotencyKey: params.idempotencyKey,
+    actorEmail: params.actorEmail,
+    createdAt: new Date().toISOString(),
+  };
+  data.billingCheckoutSessions.unshift(session);
+  data.billingCheckoutSessions = data.billingCheckoutSessions.slice(0, 100);
+  persistStore(data);
+  return { session, duplicate: false };
+}
+
+export function changeWorkspacePlan(
+  tier: EnterprisePlanTier,
+  actorName: string,
+  options?: { idempotencyKey?: string; source?: 'stub' | 'webhook' }
+): { workspace: EnterpriseWorkspace; duplicate: boolean } {
+  const data = ensureStoreLoaded();
+  const idemKey = options?.idempotencyKey?.trim();
+  if (idemKey && data.processedIdempotencyKeys.includes(idemKey)) {
+    return { workspace: data.workspace, duplicate: true };
+  }
   const plan = ENTERPRISE_PLANS[tier];
+  const source = options?.source || 'stub';
   data.workspace.planTier = tier;
   data.workspace.seatLimit = plan.seatLimit;
   data.workspace.interviewCreditLimit = plan.interviewCreditLimit;
   data.workspace.billingAudit.unshift({
     id: makeId('aud'),
-    action: 'PLAN_UPDATED',
+    action: source === 'webhook' ? 'PLAN_UPDATED_WEBHOOK' : 'PLAN_UPDATED_STUB',
     actorName: actorName.trim() || 'Workspace Admin',
-    detail: `Transitioned subscription tier to ${plan.label} (${plan.seatLimit} seats, ${plan.interviewCreditLimit} credits/mo).`,
+    detail: `Transitioned subscription tier to ${plan.label} (${plan.seatLimit} seats, ${plan.interviewCreditLimit} credits/mo) via ${source}${idemKey ? ` [key:${idemKey.slice(0, 16)}]` : ''}.`,
     timestamp: new Date().toISOString(),
   });
-  data.workspace.billingAudit = data.workspace.billingAudit.slice(0, 20);
+  data.workspace.billingAudit = data.workspace.billingAudit.slice(0, 200);
+  if (idemKey) {
+    data.processedIdempotencyKeys.unshift(idemKey);
+    data.processedIdempotencyKeys = data.processedIdempotencyKeys.slice(0, 500);
+  }
   persistStore(data);
-  return data.workspace;
+  return { workspace: data.workspace, duplicate: false };
 }
 
 export function addWorkspaceMember(input: {
@@ -914,6 +1094,9 @@ export function updateMemberRole(memberId: string, role: EnterpriseRole): Worksp
   const data = ensureStoreLoaded();
   const m = data.workspace.members.find((item) => item.id === memberId);
   if (!m) return null;
+  if (m.email.toLowerCase() === BOOTSTRAP_ADMIN_EMAIL.toLowerCase() && role !== 'admin') {
+    return m;
+  }
   m.role = role;
   persistStore(data);
   return m;

@@ -49,6 +49,7 @@ import type { HiringPipeline, IntegritySignalEvent } from '../../types/enterpris
 
 export interface MockInterviewProps {
   invitePipeline?: HiringPipeline;
+  inviteCode?: string;
   candidateIdentity?: {
     name: string;
     email: string;
@@ -85,6 +86,7 @@ type SpeechRecInstance = {
 
 export function MockInterviewView({
   invitePipeline,
+  inviteCode,
   candidateIdentity,
   onInviteComplete,
 }: MockInterviewProps = {}) {
@@ -106,6 +108,7 @@ export function MockInterviewView({
   const boundPipeline =
     invitePipeline ||
     (selectedPipelineId ? pipelines.find((p) => p.id === selectedPipelineId) : undefined);
+  const effectiveInviteCode = inviteCode || invitePipeline?.inviteCode;
 
   // Launchpad configuration
   const [persona, setPersona] = useState<string>(
@@ -446,6 +449,7 @@ export function MockInterviewView({
         resumeText: activeResume?.rawText,
         turns: [],
         action: 'next',
+        inviteCode: effectiveInviteCode,
       });
       const ts = Date.now() - startMsRef.current;
       let tid = `turn_0_${ts}`;
@@ -552,6 +556,8 @@ export function MockInterviewView({
           jdText: effectiveJd,
           resumeText: activeResume?.rawText,
           liveArtifact: liveArtifact.trim() || undefined,
+          inviteCode: effectiveInviteCode,
+          consentConfirmed: true,
         });
         if (!connected) {
           setStudioMode('turn_mode');
@@ -646,6 +652,7 @@ export function MockInterviewView({
         integrityVerifyCue: verifyCue,
         turns: nextTurns.map((t) => ({ speaker: t.speaker, text: t.correctedText || t.originalText })),
         action,
+        inviteCode: effectiveInviteCode,
       });
 
       const ts2 = Date.now() - startMsRef.current;
@@ -706,6 +713,7 @@ export function MockInterviewView({
         currentQuestion: currentQ,
         partialDraft: draftAnswer.trim() || live.candidateCaption || undefined,
         liveArtifact: liveArtifact.trim() || undefined,
+        inviteCode: effectiveInviteCode,
       });
       setActiveHint(res);
       setTurnLatencyMs(res.latencyMs);
@@ -777,6 +785,7 @@ export function MockInterviewView({
           jdText: boundPipeline?.jdSummary || activeTarget?.jdText,
           turns: turnsToEval.map((t) => ({ speaker: t.speaker, text: t.correctedText || t.originalText })),
           resumeText: activeResume?.rawText,
+          inviteCode: effectiveInviteCode,
         });
         reportOverall = report.overallScore;
         strengths = report.strengths || [];
@@ -815,6 +824,7 @@ export function MockInterviewView({
           score: integrity.score,
           riskLevel: integrity.riskLevel,
           webcamOptedIn: selfViewOn || Boolean(candidateIdentity?.webcamOptedIn),
+          inviteCode: effectiveInviteCode,
           events: integrity.events.map((e) => ({
             type: e.type,
             severity: e.severity,
@@ -827,6 +837,8 @@ export function MockInterviewView({
         if (boundPipeline) {
           await submitEvaluation({
             pipelineId: boundPipeline.id,
+            inviteCode: effectiveInviteCode,
+            integrityConsented: candidateIdentity?.integrityConsented ? true : undefined,
             candidateName: candidateIdentity?.name || profile?.displayName || 'Workspace Test Candidate',
             candidateEmail: candidateIdentity?.email || firebaseUser?.email || 'candidate@interviewos.talent',
             durationSeconds: elapsedSec,
@@ -880,9 +892,12 @@ export function MockInterviewView({
 
   // Derive live orb kinetic state
   const isLiveConnected = studioMode === 'live_voice' && live.connectionState === 'live';
+  const isLiveReconnecting = studioMode === 'live_voice' && live.connectionState === 'reconnecting';
   const orbState: OrbActivityState =
     status === 'PAUSED'
       ? 'paused'
+      : isLiveReconnecting
+      ? 'connecting'
       : isLiveConnected
       ? live.liveState
       : thinking
@@ -979,6 +994,15 @@ export function MockInterviewView({
             >
               Dismiss
             </button>
+          </div>
+        )}
+
+        {/* Reconnecting Notice */}
+        {isLiveReconnecting && (
+          <div className="px-4 py-2 bg-sky-500/15 border-b border-sky-400/25 flex items-center justify-between gap-3 text-xs text-sky-100 shrink-0">
+            <span className="truncate">
+              Reconnecting live voice ({live.reconnectAttempt}/{live.maxReconnectAttempts}) — your transcript is preserved.
+            </span>
           </div>
         )}
 

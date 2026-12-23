@@ -8,8 +8,10 @@ export function EnterpriseBillingView() {
   const { notify, profile } = useApp();
   const {
     workspace,
+    billingMode,
     canManageBilling,
     activeRole,
+    startCheckout,
     changePlanTier,
     inviteMember,
     setMemberRole,
@@ -40,8 +42,17 @@ export function EnterpriseBillingView() {
     }
     setUpgrading(tier);
     try {
-      await changePlanTier(tier, profile?.displayName || 'Workspace Admin');
-      notify(`Workspace transitioned to ${ENTERPRISE_PLANS[tier].label} plan.`, 'success');
+      const checkout = await startCheckout(tier);
+      if (checkout.billingMode === 'webhook') {
+        notify(checkout.message, 'info');
+        return;
+      }
+      const idemKey =
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? `plan_${crypto.randomUUID().replace(/-/g, '')}`
+          : `plan_${Date.now()}`;
+      await changePlanTier(tier, profile?.displayName || 'Workspace Admin', idemKey);
+      notify(`Workspace transitioned to ${ENTERPRISE_PLANS[tier].label} plan (preview checkout mode).`, 'success');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Unable to update plan.', 'error');
     } finally {
@@ -82,6 +93,11 @@ export function EnterpriseBillingView() {
         <p className="mt-1.5 text-sm text-[#5F6368]">
           Manage subscription tiers, monthly interview credits, consent defaults, and role-based team seats.
         </p>
+        {billingMode === 'stub' && (
+          <p className="mt-2 text-xs text-[#5F6368]">
+            Billing is running in idempotent preview checkout mode. Configure a webhook secret to enable live payment confirmation.
+          </p>
+        )}
       </div>
 
       {/* Usage Meters */}

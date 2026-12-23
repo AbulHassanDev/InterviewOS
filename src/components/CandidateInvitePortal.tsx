@@ -103,6 +103,7 @@ export function CandidateInvitePortal({
         <div className="max-w-5xl mx-auto">
           <MockInterviewView
             invitePipeline={pipeline}
+            inviteCode={inviteCode}
             candidateIdentity={{
               name: candidateName.trim(),
               email: candidateEmail.trim(),

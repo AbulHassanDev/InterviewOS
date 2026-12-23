@@ -335,7 +335,7 @@ service cloud.firestore {
         data.keys().hasOnly(['userId', 'metric', 'quantity', 'detail', 'createdAt']) &&
         data.userId == userId &&
         data.metric in ['ai_generation', 'mock_session', 'speech_minute', 'tech_review', 'live_coach_prompt'] &&
-        data.quantity is number && data.quantity >= 0 && data.quantity <= 1000 &&
+        data.quantity is number && data.quantity > 0 && data.quantity <= 1000 &&
         isOptStr(data, 'detail', 200) &&
         data.createdAt is timestamp;
     }
@@ -378,8 +378,8 @@ service cloud.firestore {
       return data.keys().hasAll(['actorId', 'action', 'resourceType', 'createdAt']) &&
         data.keys().hasOnly(['actorId', 'action', 'resourceType', 'resourceId', 'reason', 'createdAt']) &&
         data.actorId == request.auth.uid &&
-        data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
-        data.resourceType is string && data.resourceType.size() >= 2 && data.resourceType.size() <= 60 &&
+        data.action is string && data.action.matches('^[A-Z0-9_]{2,80}$') &&
+        data.resourceType is string && data.resourceType.matches('^[a-zA-Z0-9_]{2,60}$') &&
         isOptStr(data, 'resourceId', 128) &&
         isOptStr(data, 'reason', 300) &&
         data.createdAt is timestamp;
@@ -434,6 +434,11 @@ service cloud.firestore {
         isValidUserProfile(incoming(), userId) &&
         incoming().role == 'candidate' &&
         incoming().plan == 'free' &&
+        (!('audioRetentionOptIn' in incoming()) || incoming().audioRetentionOptIn == false) &&
+        (!('modelTrainingOptIn' in incoming()) || incoming().modelTrainingOptIn == false) &&
+        (!('aiCallsUsed' in incoming()) || incoming().aiCallsUsed == 0) &&
+        (!('mockSessionsUsed' in incoming()) || incoming().mockSessionsUsed == 0) &&
+        (!('speechMinutesUsed' in incoming()) || incoming().speechMinutesUsed == 0) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isValidId(userId) && isValidUserProfile(incoming(), userId) && (
@@ -453,6 +458,19 @@ service cloud.firestore {
           incoming().plan == existing().plan &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
+          // Usage counters may only increase monotonically (max +100 per write)
+          (!('aiCallsUsed' in incoming()) || (
+            incoming().aiCallsUsed >= (('aiCallsUsed' in existing()) ? existing().aiCallsUsed : 0) &&
+            incoming().aiCallsUsed <= (('aiCallsUsed' in existing()) ? existing().aiCallsUsed : 0) + 100
+          )) &&
+          (!('mockSessionsUsed' in incoming()) || (
+            incoming().mockSessionsUsed >= (('mockSessionsUsed' in existing()) ? existing().mockSessionsUsed : 0) &&
+            incoming().mockSessionsUsed <= (('mockSessionsUsed' in existing()) ? existing().mockSessionsUsed : 0) + 100
+          )) &&
+          (!('speechMinutesUsed' in incoming()) || (
+            incoming().speechMinutesUsed >= (('speechMinutesUsed' in existing()) ? existing().speechMinutesUsed : 0) &&
+            incoming().speechMinutesUsed <= (('speechMinutesUsed' in existing()) ? existing().speechMinutesUsed : 0) + 240
+          )) &&
           incoming().diff(existing()).affectedKeys().hasOnly([
             'displayName', 'experienceLevel', 'location', 'timeZone',
             'preferredLanguage', 'targetRoles', 'skills', 'summary',
@@ -596,6 +614,8 @@ service cloud.firestore {
         allow list: if isOwner(userId) || isAdmin();
         allow create: if isValidId(userId) && isValidId(sessionId) && isOwner(userId) && isVerified() &&
           isValidSession(incoming(), userId) &&
+          (incoming().mode != 'live_coach' || incoming().consentConfirmed == true) &&
+          (incoming().audioStorageEnabled == false || get(/databases/$(database)/documents/users/$(userId)).data.audioRetentionOptIn == true) &&
           incoming().createdAt == request.time && incoming().updatedAt == request.time;
         allow update: if isValidId(userId) && isValidId(sessionId) && isValidSession(incoming(), userId) && (
           isAdmin() ||
@@ -672,14 +692,14 @@ service cloud.firestore {
         allow delete: if isValidId(userId) && isValidId(consentId) && isAdmin();
       }
 
-      // Usage Events (append-only)
+      // Usage Events (append-only immutable ledger; owners cannot erase quota records)
       match /usageEvents/{eventId} {
         allow get: if isValidId(userId) && isValidId(eventId) && (isOwner(userId) || isAdmin());
         allow list: if isOwner(userId) || isAdmin();
         allow create: if isValidId(userId) && isValidId(eventId) && isOwner(userId) && isVerified() &&
           isValidUsageEvent(incoming(), userId) && incoming().createdAt == request.time;
         allow update: if false;
-        allow delete: if isValidId(userId) && isValidId(eventId) && (isOwner(userId) || isAdmin());
+        allow delete: if isValidId(userId) && isValidId(eventId) && isAdmin();
       }
 
       // Deletion Requests

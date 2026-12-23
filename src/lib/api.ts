@@ -1,10 +1,32 @@
+import { auth } from './firebase';
 import type { GroundedAnswerContract, RoleFitResult, RubricDimensionScore } from '../types/interviewos';
 import type { AvatarCue } from '../components/interviewer/personas';
 
-async function apiPost<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+interface ApiPostOptions {
+  signal?: AbortSignal;
+  inviteCode?: string;
+}
+
+async function apiPost<T>(path: string, body: unknown, opts?: AbortSignal | ApiPostOptions): Promise<T> {
+  const signal = opts instanceof AbortSignal ? opts : opts?.signal;
+  const inviteCode = opts instanceof AbortSignal ? undefined : opts?.inviteCode;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const user = auth.currentUser;
+  if (user) {
+    try {
+      const token = await user.getIdToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+    } catch {
+      // fall through; server will respond 401 if auth is required
+    }
+  }
+  if (inviteCode) {
+    headers['x-invite-code'] = inviteCode;
+  }
+
   const res = await fetch(`/api/v1${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(body),
     signal,
   });
@@ -90,7 +112,9 @@ export function mockTurnApi(payload: {
   integrityVerifyCue?: string;
   turns: Array<{ speaker: 'interviewer' | 'candidate' | 'coach'; text: string }>;
   action: 'next' | 'repeat' | 'skip';
+  inviteCode?: string;
 }) {
+  const { inviteCode, ...body } = payload;
   return apiPost<{
     message: string;
     isFollowUp: boolean;
@@ -100,7 +124,7 @@ export function mockTurnApi(payload: {
     probingReason: string;
     avatarCue: Exclude<AvatarCue, 'idle'>;
     latencyMs: number;
-  }>('/ai/mock-turn', payload);
+  }>('/ai/mock-turn', body, { inviteCode });
 }
 
 export function mockHintApi(payload: {
@@ -109,13 +133,15 @@ export function mockHintApi(payload: {
   currentQuestion: string;
   partialDraft?: string;
   liveArtifact?: string;
+  inviteCode?: string;
 }) {
+  const { inviteCode, ...body } = payload;
   return apiPost<{
     hint: string;
     frameworkTip: string;
     focusDimension: string;
     latencyMs: number;
-  }>('/ai/mock-hint', payload);
+  }>('/ai/mock-hint', body, { inviteCode });
 }
 
 export function ttsApi(
@@ -142,7 +168,9 @@ export function feedbackReportApi(payload: {
   jdText?: string;
   turns: Array<{ speaker: 'interviewer' | 'candidate' | 'coach'; text: string }>;
   resumeText?: string;
+  inviteCode?: string;
 }) {
+  const { inviteCode, ...body } = payload;
   return apiPost<{
     overallScore: number;
     rubricScores: RubricDimensionScore[];
@@ -151,7 +179,7 @@ export function feedbackReportApi(payload: {
     deterministicChecks: string[];
     suggestedRewrite: string;
     nextExercise: string;
-  }>('/ai/feedback-report', payload);
+  }>('/ai/feedback-report', body, { inviteCode });
 }
 
 export function techReviewApi(payload: {
@@ -216,6 +244,7 @@ export function integritySummaryApi(payload: {
   score: number;
   riskLevel: 'low' | 'medium' | 'high';
   webcamOptedIn: boolean;
+  inviteCode?: string;
   events: Array<{
     type: string;
     severity: 'low' | 'medium' | 'high';
@@ -224,5 +253,6 @@ export function integritySummaryApi(payload: {
     context: string;
   }>;
 }) {
-  return apiPost<{ summary: string; reviewerGuidance: string }>('/ai/integrity-summary', payload);
+  const { inviteCode, ...body } = payload;
+  return apiPost<{ summary: string; reviewerGuidance: string }>('/ai/integrity-summary', body, { inviteCode });
 }

@@ -230,6 +230,7 @@ export interface EnterpriseSnapshot {
   pipelines: HiringPipeline[];
   candidates: CandidateEvaluation[];
   stats: EnterpriseOverviewStats;
+  billingMode?: 'stub' | 'webhook';
 }
 
 export interface PipelineTemplate {

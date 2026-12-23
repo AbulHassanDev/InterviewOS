@@ -27,3 +27,17 @@
 - Verified `existing()` / `diff()` are never called inside validation helpers.
 - Verified all `allow list` rules explicitly evaluate ownership or `status == 'published'` without client delegation.
 - Verified `email_verified == true` gates every write operation and admin check.
+- Hardened `/users/{userId}` `create` to require `audioRetentionOptIn == false`, `modelTrainingOptIn == false`, and zeroed usage counters.
+- Hardened `/users/{userId}` `update` so owners can only monotonically increase usage counters within bounded per-write deltas.
+- Hardened `/sessions/{sessionId}` `create` so `live_coach` requires `consentConfirmed == true` and `audioStorageEnabled == true` requires explicit profile opt-in.
+- Hardened `/usageEvents/{eventId}` to require `quantity > 0` and disallowed owner deletion so quota records remain immutable.
+- Hardened `/auditEvents/{eventId}` `action` and `resourceType` formats.
+
+## 4. Required Firestore Emulator Tests Before Public Release
+1. **Cross-tenant isolation**: User A denied `get`, `list`, `create`, `update`, `delete` under `/users/{userB}/...`.
+2. **Self-assigned privileges & credit tampering**: Deny signup with `role: 'admin'`, `plan != 'free'`, `audioRetentionOptIn: true`, `modelTrainingOptIn: true`, or non-zero usage counters; deny owner counter decrements or spikes > +100 (+240 speech minutes).
+3. **Consent gates**: Deny `live_coach` session with `consentConfirmed: false`; deny `audioStorageEnabled: true` when profile `audioRetentionOptIn == false`.
+4. **Immutable transcripts & audit ledger**: Deny updates to turn `originalText`, feedback scores, `jdVersions`, `consentRecords`, `usageEvents`, and `auditEvents`; deny owner deletion of `usageEvents`, `consentRecords`, and `auditEvents`; deny `usageEvents.quantity <= 0`.
+5. **Unverified & malformed payloads**: Deny unverified admin-email tokens on all writes/admin reads; deny shadow fields and invalid doc IDs; enforce `status == 'published'` on non-admin `/questions` list.
+6. **Terminal state lock**: Deny reopening a `COMPLETED` session or modifying its `mode`, `turnCount`, or `durationSeconds`.
+
