@@ -1,0 +1,6 @@
+{
+  "name": "InterviewOS",
+  "description": "Evidence-grounded AI interview preparation, mock simulation, structured rubric feedback, and consent-based coaching platform.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

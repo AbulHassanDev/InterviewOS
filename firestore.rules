@@ -1,0 +1,721 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'j3446885@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Bounded string & array helpers
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptNum(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isOptStrList(data, key, maxLen) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxLen &&
+        (data[key].size() == 0 || data[key][0] is string)
+      );
+    }
+
+    // Validation Blueprints (called on BOTH create and update; no existing()/diff() inside)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'plan', 'onboardingCompleted', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'plan', 'experienceLevel',
+          'location', 'timeZone', 'preferredLanguage', 'targetRoles', 'skills',
+          'summary', 'onboardingCompleted', 'transcriptRetentionDays',
+          'audioRetentionOptIn', 'modelTrainingOptIn', 'highContrast',
+          'largeText', 'reducedMotion', 'captionsEnabled', 'aiCallsUsed',
+          'mockSessionsUsed', 'speechMinutesUsed', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        data.email is string && data.email.size() <= 320 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['candidate', 'admin'] &&
+        data.plan in ['free', 'pro', 'team'] &&
+        (!( 'experienceLevel' in data ) || data.experienceLevel in ['early', 'mid', 'senior', 'staff', 'executive', 'career_switcher']) &&
+        isOptStr(data, 'location', 120) &&
+        isOptStr(data, 'timeZone', 64) &&
+        isOptStr(data, 'preferredLanguage', 32) &&
+        isOptStrList(data, 'targetRoles', 10) &&
+        isOptStrList(data, 'skills', 40) &&
+        isOptStr(data, 'summary', 2000) &&
+        data.onboardingCompleted is bool &&
+        isOptNum(data, 'transcriptRetentionDays', 7, 365) &&
+        isOptBool(data, 'audioRetentionOptIn') &&
+        isOptBool(data, 'modelTrainingOptIn') &&
+        isOptBool(data, 'highContrast') &&
+        isOptBool(data, 'largeText') &&
+        isOptBool(data, 'reducedMotion') &&
+        isOptBool(data, 'captionsEnabled') &&
+        isOptNum(data, 'aiCallsUsed', 0, 100000) &&
+        isOptNum(data, 'mockSessionsUsed', 0, 100000) &&
+        isOptNum(data, 'speechMinutesUsed', 0, 100000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidResume(data, userId) {
+      return data.keys().hasAll(['userId', 'fileName', 'mimeType', 'sizeBytes', 'scanStatus', 'version', 'isActive', 'confirmedByUser', 'rawText', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'userId', 'fileName', 'mimeType', 'sizeBytes', 'fileHash', 'scanStatus',
+          'version', 'isActive', 'confirmedByUser', 'rawText', 'extractedSummary',
+          'extractedSkills', 'extractedHighlights', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId == userId &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200 &&
+        data.mimeType in ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'] &&
+        data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 10485760 &&
+        isOptStr(data, 'fileHash', 128) &&
+        data.scanStatus in ['clean', 'rejected', 'quarantined'] &&
+        data.version is number && data.version >= 1 && data.version <= 1000 &&
+        data.isActive is bool &&
+        data.confirmedByUser is bool &&
+        data.rawText is string && data.rawText.size() <= 25000 &&
+        isOptStr(data, 'extractedSummary', 2000) &&
+        isOptStrList(data, 'extractedSkills', 40) &&
+        (!( 'extractedHighlights' in data ) || (data.extractedHighlights is list && data.extractedHighlights.size() <= 20 && (data.extractedHighlights.size() == 0 || data.extractedHighlights[0] is string))) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidJobTarget(data, userId) {
+      return data.keys().hasAll(['userId', 'company', 'role', 'seniority', 'status', 'activeJdVersion', 'jdText', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'userId', 'company', 'role', 'seniority', 'status', 'interviewDate',
+          'activeJdVersion', 'jdText', 'linkedResumeId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId == userId &&
+        data.company is string && data.company.size() >= 1 && data.company.size() <= 120 &&
+        data.role is string && data.role.size() >= 1 && data.role.size() <= 120 &&
+        data.seniority in ['entry', 'mid', 'senior', 'staff', 'lead', 'executive'] &&
+        data.status in ['active', 'archived'] &&
+        isOptStr(data, 'interviewDate', 32) &&
+        data.activeJdVersion is number && data.activeJdVersion >= 1 && data.activeJdVersion <= 1000 &&
+        data.jdText is string && data.jdText.size() >= 1 && data.jdText.size() <= 25000 &&
+        isOptStr(data, 'linkedResumeId', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidJdVersion(data, userId, targetId) {
+      return data.keys().hasAll(['userId', 'targetId', 'version', 'sourceText', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'targetId', 'version', 'sourceText', 'sourceUrl', 'createdAt']) &&
+        data.userId == userId &&
+        data.targetId == targetId &&
+        data.version is number && data.version >= 1 && data.version <= 1000 &&
+        data.sourceText is string && data.sourceText.size() >= 1 && data.sourceText.size() <= 25000 &&
+        isOptStr(data, 'sourceUrl', 500) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPrepPlanItem(data, userId, targetId) {
+      return data.keys().hasAll(['userId', 'targetId', 'title', 'activityType', 'estimatedMinutes', 'orderIndex', 'evidenceSource', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'userId', 'targetId', 'title', 'topicCluster', 'activityType',
+          'estimatedMinutes', 'orderIndex', 'rationale', 'evidenceSource',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId == userId &&
+        data.targetId == targetId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        isOptStr(data, 'topicCluster', 80) &&
+        data.activityType in ['study', 'answer_card', 'mock_interview', 'coding', 'system_design', 'case'] &&
+        data.estimatedMinutes is number && data.estimatedMinutes >= 1 && data.estimatedMinutes <= 600 &&
+        data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 500 &&
+        isOptStr(data, 'rationale', 1000) &&
+        data.evidenceSource in ['resume_grounded', 'jd_requirement', 'general_advice'] &&
+        data.status in ['pending', 'completed', 'dismissed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCuratedQuestion(data) {
+      return data.keys().hasAll(['statement', 'category', 'role', 'seniority', 'difficulty', 'provenance', 'status', 'version', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'statement', 'category', 'role', 'company', 'seniority', 'competency',
+          'difficulty', 'provenance', 'status', 'version', 'exampleGuidance',
+          'tags', 'createdAt', 'updatedAt'
+        ]) &&
+        data.statement is string && data.statement.size() >= 5 && data.statement.size() <= 1200 &&
+        data.category in ['behavioral', 'technical', 'system_design', 'case', 'leadership'] &&
+        data.role is string && data.role.size() >= 1 && data.role.size() <= 80 &&
+        isOptStr(data, 'company', 80) &&
+        data.seniority in ['entry', 'mid', 'senior', 'staff', 'lead', 'executive'] &&
+        isOptStr(data, 'competency', 80) &&
+        data.difficulty in ['foundational', 'intermediate', 'advanced'] &&
+        data.provenance in ['editorial', 'public_source_derived', 'community_reported'] &&
+        data.status in ['draft', 'published', 'archived'] &&
+        data.version is number && data.version >= 1 && data.version <= 1000 &&
+        isOptStr(data, 'exampleGuidance', 2000) &&
+        isOptStrList(data, 'tags', 8) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCustomQuestion(data, userId) {
+      return data.keys().hasAll(['userId', 'statement', 'category', 'difficulty', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'targetId', 'statement', 'category', 'difficulty', 'notes', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isOptStr(data, 'targetId', 128) &&
+        data.statement is string && data.statement.size() >= 5 && data.statement.size() <= 1200 &&
+        data.category in ['behavioral', 'technical', 'system_design', 'case', 'leadership'] &&
+        data.difficulty in ['foundational', 'intermediate', 'advanced'] &&
+        isOptStr(data, 'notes', 2000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedQuestion(data, userId) {
+      return data.keys().hasAll(['userId', 'questionId', 'confidence', 'notes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'questionId', 'confidence', 'notes', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        isValidId(data.questionId) &&
+        data.confidence is number && data.confidence >= 1 && data.confidence <= 5 &&
+        data.notes is string && data.notes.size() <= 2000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAnswerCard(data, userId) {
+      return data.keys().hasAll(['userId', 'questionText', 'framework', 'sourceType', 'confirmedTruthful', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'userId', 'targetId', 'questionText', 'framework', 'section1', 'section2',
+          'section3', 'section4', 'sourceType', 'confirmedTruthful', 'confidence',
+          'missingInformation', 'unsupportedClaims', 'deliveryTips', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId == userId &&
+        isOptStr(data, 'targetId', 128) &&
+        data.questionText is string && data.questionText.size() >= 3 && data.questionText.size() <= 1200 &&
+        data.framework in ['STAR', 'CARL'] &&
+        isOptStr(data, 'section1', 2500) &&
+        isOptStr(data, 'section2', 2500) &&
+        isOptStr(data, 'section3', 2500) &&
+        isOptStr(data, 'section4', 2500) &&
+        data.sourceType in ['candidate_authored', 'ai_example_draft'] &&
+        data.confirmedTruthful is bool &&
+        (!( 'confidence' in data ) || data.confidence in ['low', 'medium', 'high']) &&
+        isOptStrList(data, 'missingInformation', 10) &&
+        isOptStrList(data, 'unsupportedClaims', 10) &&
+        isOptStrList(data, 'deliveryTips', 10) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSession(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'mode', 'interviewType', 'difficulty', 'status', 'targetQuestions', 'turnCount', 'feedbackStatus', 'consentConfirmed', 'audioStorageEnabled', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'userId', 'targetId', 'title', 'mode', 'interviewType', 'difficulty',
+          'persona', 'language', 'status', 'targetQuestions', 'turnCount',
+          'durationSeconds', 'feedbackStatus', 'consentConfirmed',
+          'audioStorageEnabled', 'selfAssessmentNote', 'selfAssessmentScore',
+          'overallScore', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId == userId &&
+        isOptStr(data, 'targetId', 128) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.mode in ['mock', 'coding', 'system_design', 'case', 'live_coach'] &&
+        data.interviewType in ['behavioral', 'technical', 'system_design', 'case', 'leadership', 'mixed'] &&
+        data.difficulty in ['foundational', 'intermediate', 'advanced'] &&
+        isOptStr(data, 'persona', 80) &&
+        isOptStr(data, 'language', 32) &&
+        data.status in ['CREATED', 'READY', 'ACTIVE', 'PAUSED', 'COMPLETING', 'COMPLETED', 'FAILED'] &&
+        data.targetQuestions is number && data.targetQuestions >= 1 && data.targetQuestions <= 20 &&
+        data.turnCount is number && data.turnCount >= 0 && data.turnCount <= 200 &&
+        isOptNum(data, 'durationSeconds', 0, 14400) &&
+        data.feedbackStatus in ['none', 'pending', 'ready', 'failed'] &&
+        data.consentConfirmed is bool &&
+        data.audioStorageEnabled is bool &&
+        isOptStr(data, 'selfAssessmentNote', 1500) &&
+        isOptNum(data, 'selfAssessmentScore', 1, 5) &&
+        isOptNum(data, 'overallScore', 0, 100) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTurn(data, userId, sessionId) {
+      return data.keys().hasAll(['userId', 'sessionId', 'sequence', 'speaker', 'source', 'originalText', 'timestampMs', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'userId', 'sessionId', 'sequence', 'speaker', 'source',
+          'originalText', 'correctedText', 'isFollowUp', 'timestampMs',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.userId == userId &&
+        data.sessionId == sessionId &&
+        data.sequence is number && data.sequence >= 0 && data.sequence <= 500 &&
+        data.speaker in ['interviewer', 'candidate', 'coach'] &&
+        data.source in ['text', 'voice', 'ai'] &&
+        data.originalText is string && data.originalText.size() >= 1 && data.originalText.size() <= 8000 &&
+        isOptStr(data, 'correctedText', 8000) &&
+        isOptBool(data, 'isFollowUp') &&
+        data.timestampMs is number && data.timestampMs >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFeedback(data, userId, sessionId) {
+      return data.keys().hasAll(['userId', 'sessionId', 'overallScore', 'rubricScores', 'strengths', 'gaps', 'suggestedRewrite', 'nextExercise', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'userId', 'sessionId', 'overallScore', 'rubricScores', 'strengths',
+          'gaps', 'deterministicChecks', 'suggestedRewrite', 'nextExercise',
+          'userSelfReflection', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId == userId &&
+        data.sessionId == sessionId &&
+        data.overallScore is number && data.overallScore >= 0 && data.overallScore <= 100 &&
+        data.rubricScores is list && data.rubricScores.size() <= 10 &&
+        (data.rubricScores.size() == 0 || data.rubricScores[0] is map) &&
+        data.strengths is list && data.strengths.size() <= 8 &&
+        (data.strengths.size() == 0 || data.strengths[0] is string) &&
+        data.gaps is list && data.gaps.size() <= 8 &&
+        (data.gaps.size() == 0 || data.gaps[0] is string) &&
+        isOptStrList(data, 'deterministicChecks', 8) &&
+        data.suggestedRewrite is string && data.suggestedRewrite.size() <= 3000 &&
+        data.nextExercise is string && data.nextExercise.size() <= 1000 &&
+        isOptStr(data, 'userSelfReflection', 1500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConsent(data, userId) {
+      return data.keys().hasAll(['userId', 'purpose', 'policyVersion', 'action', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'purpose', 'policyVersion', 'action', 'clientContext', 'createdAt']) &&
+        data.userId == userId &&
+        data.purpose in ['live_coaching', 'audio_capture', 'audio_retention', 'model_training', 'terms_policy', 'screenshot_analysis'] &&
+        data.policyVersion is string && data.policyVersion.size() >= 1 && data.policyVersion.size() <= 32 &&
+        data.action in ['granted', 'revoked', 'declined'] &&
+        isOptStr(data, 'clientContext', 200) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUsageEvent(data, userId) {
+      return data.keys().hasAll(['userId', 'metric', 'quantity', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'metric', 'quantity', 'detail', 'createdAt']) &&
+        data.userId == userId &&
+        data.metric in ['ai_generation', 'mock_session', 'speech_minute', 'tech_review', 'live_coach_prompt'] &&
+        data.quantity is number && data.quantity >= 0 && data.quantity <= 1000 &&
+        isOptStr(data, 'detail', 200) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDeletionRequest(data, userId) {
+      return data.keys().hasAll(['userId', 'scope', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'scope', 'status', 'reason', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        data.scope in ['transcripts_only', 'full_account'] &&
+        data.status in ['requested', 'completed', 'cancelled'] &&
+        isOptStr(data, 'reason', 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSupportTicket(data, userId) {
+      return data.keys().hasAll(['userId', 'category', 'subject', 'message', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'category', 'subject', 'message', 'status', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        data.category in ['billing', 'technical', 'privacy', 'content', 'accessibility'] &&
+        data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 140 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 2000 &&
+        data.status in ['open', 'in_review', 'resolved'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFeatureFlags(data) {
+      return data.keys().hasAll(['liveCoachingEnabled', 'audioCaptureEnabled', 'aiGenerationEnabled', 'codingSandboxEnabled', 'updatedAt']) &&
+        data.keys().hasOnly(['liveCoachingEnabled', 'audioCaptureEnabled', 'aiGenerationEnabled', 'codingSandboxEnabled', 'updatedBy', 'updatedAt']) &&
+        data.liveCoachingEnabled is bool &&
+        data.audioCaptureEnabled is bool &&
+        data.aiGenerationEnabled is bool &&
+        data.codingSandboxEnabled is bool &&
+        isOptStr(data, 'updatedBy', 128) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditEvent(data) {
+      return data.keys().hasAll(['actorId', 'action', 'resourceType', 'createdAt']) &&
+        data.keys().hasOnly(['actorId', 'action', 'resourceType', 'resourceId', 'reason', 'createdAt']) &&
+        data.actorId == request.auth.uid &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+        data.resourceType is string && data.resourceType.size() >= 2 && data.resourceType.size() <= 60 &&
+        isOptStr(data, 'resourceId', 128) &&
+        isOptStr(data, 'reason', 300) &&
+        data.createdAt is timestamp;
+    }
+
+    // 1. Admins registry (read own or admin; no client writes)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // 2. Platform feature flags (readable by signed-in users, writable only by admin)
+    match /config/{configId} {
+      allow get: if isValidId(configId) && isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isValidId(configId) && isAdmin() && isValidFeatureFlags(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(configId) && isValidFeatureFlags(incoming()) && isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['liveCoachingEnabled', 'audioCaptureEnabled', 'aiGenerationEnabled', 'codingSandboxEnabled', 'updatedBy', 'updatedAt']) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 3. Curated Question Bank (published readable by signed-in users; admin manages all)
+    match /questions/{questionId} {
+      allow get: if isValidId(questionId) && (isAdmin() || (isSignedIn() && existing().status == 'published'));
+      allow list: if isAdmin() || (isSignedIn() && existing().status == 'published');
+      allow create: if isValidId(questionId) && isAdmin() && isValidCuratedQuestion(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(questionId) && isValidCuratedQuestion(incoming()) && isAdmin() &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'statement', 'category', 'role', 'company', 'seniority', 'competency',
+          'difficulty', 'provenance', 'status', 'version', 'exampleGuidance', 'tags', 'updatedAt'
+        ]);
+      allow delete: if isValidId(questionId) && isAdmin();
+    }
+
+    // 4. Immutable Audit Events
+    match /auditEvents/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) && isVerified() && isValidAuditEvent(incoming()) && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 5. User Profiles (PII strictly isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isVerified() &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().role == 'candidate' &&
+        incoming().plan == 'free' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidUserProfile(incoming(), userId) && (
+        (isAdmin() && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'plan', 'role', 'displayName', 'experienceLevel', 'location', 'timeZone',
+            'preferredLanguage', 'targetRoles', 'skills', 'summary', 'onboardingCompleted',
+            'transcriptRetentionDays', 'audioRetentionOptIn', 'modelTrainingOptIn',
+            'highContrast', 'largeText', 'reducedMotion', 'captionsEnabled',
+            'aiCallsUsed', 'mockSessionsUsed', 'speechMinutesUsed', 'updatedAt'
+          ])
+        ) ||
+        (isOwner(userId) && isVerified() &&
+          incoming().uid == existing().uid &&
+          incoming().email == existing().email &&
+          incoming().role == existing().role &&
+          incoming().plan == existing().plan &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'experienceLevel', 'location', 'timeZone',
+            'preferredLanguage', 'targetRoles', 'skills', 'summary',
+            'onboardingCompleted', 'transcriptRetentionDays',
+            'audioRetentionOptIn', 'modelTrainingOptIn', 'highContrast',
+            'largeText', 'reducedMotion', 'captionsEnabled',
+            'aiCallsUsed', 'mockSessionsUsed', 'speechMinutesUsed', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Resumes
+      match /resumes/{resumeId} {
+        allow get: if isValidId(userId) && isValidId(resumeId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(resumeId) && isOwner(userId) && isVerified() &&
+          isValidResume(incoming(), userId) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(resumeId) && isValidResume(incoming(), userId) &&
+          isOwner(userId) && isVerified() &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'isActive', 'confirmedByUser', 'rawText', 'extractedSummary',
+            'extractedSkills', 'extractedHighlights', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(resumeId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Job Targets & nested versions / prep plans
+      match /jobTargets/{targetId} {
+        allow get: if isValidId(userId) && isValidId(targetId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(targetId) && isOwner(userId) && isVerified() &&
+          isValidJobTarget(incoming(), userId) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(targetId) && isValidJobTarget(incoming(), userId) &&
+          isOwner(userId) && isVerified() &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'company', 'role', 'seniority', 'status', 'interviewDate',
+            'activeJdVersion', 'jdText', 'linkedResumeId', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(targetId) && (isOwner(userId) || isAdmin());
+
+        match /jdVersions/{versionId} {
+          allow get: if isValidId(userId) && isValidId(targetId) && isValidId(versionId) && (isOwner(userId) || isAdmin());
+          allow list: if isOwner(userId) || isAdmin();
+          allow create: if isValidId(userId) && isValidId(targetId) && isValidId(versionId) &&
+            isOwner(userId) && isVerified() &&
+            isValidJdVersion(incoming(), userId, targetId) &&
+            exists(/databases/$(database)/documents/users/$(userId)/jobTargets/$(targetId)) &&
+            incoming().createdAt == request.time;
+          allow update: if false; // Immutable JD snapshots
+          allow delete: if isValidId(userId) && isValidId(targetId) && isValidId(versionId) && (isOwner(userId) || isAdmin());
+        }
+
+        match /prepPlans/{planId} {
+          allow get: if isValidId(userId) && isValidId(targetId) && isValidId(planId) && (isOwner(userId) || isAdmin());
+          allow list: if isOwner(userId) || isAdmin();
+          allow create: if isValidId(userId) && isValidId(targetId) && isValidId(planId) &&
+            isOwner(userId) && isVerified() &&
+            isValidPrepPlanItem(incoming(), userId, targetId) &&
+            exists(/databases/$(database)/documents/users/$(userId)/jobTargets/$(targetId)) &&
+            incoming().createdAt == request.time && incoming().updatedAt == request.time;
+          allow update: if isValidId(userId) && isValidId(targetId) && isValidId(planId) &&
+            isValidPrepPlanItem(incoming(), userId, targetId) &&
+            isOwner(userId) && isVerified() &&
+            incoming().userId == existing().userId &&
+            incoming().targetId == existing().targetId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'topicCluster', 'activityType', 'estimatedMinutes',
+              'orderIndex', 'rationale', 'status', 'updatedAt'
+            ]);
+          allow delete: if isValidId(userId) && isValidId(targetId) && isValidId(planId) && (isOwner(userId) || isAdmin());
+        }
+      }
+
+      // Custom Questions
+      match /customQuestions/{questionId} {
+        allow get: if isValidId(userId) && isValidId(questionId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(questionId) && isOwner(userId) && isVerified() &&
+          isValidCustomQuestion(incoming(), userId) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(questionId) && isValidCustomQuestion(incoming(), userId) &&
+          isOwner(userId) && isVerified() &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['targetId', 'statement', 'category', 'difficulty', 'notes', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(questionId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Saved Questions
+      match /savedQuestions/{savedId} {
+        allow get: if isValidId(userId) && isValidId(savedId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(savedId) && isOwner(userId) && isVerified() &&
+          isValidSavedQuestion(incoming(), userId) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(savedId) && isValidSavedQuestion(incoming(), userId) &&
+          isOwner(userId) && isVerified() &&
+          incoming().userId == existing().userId &&
+          incoming().questionId == existing().questionId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['confidence', 'notes', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(savedId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Answer Cards
+      match /answerCards/{cardId} {
+        allow get: if isValidId(userId) && isValidId(cardId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(cardId) && isOwner(userId) && isVerified() &&
+          isValidAnswerCard(incoming(), userId) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(cardId) && isValidAnswerCard(incoming(), userId) &&
+          isOwner(userId) && isVerified() &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'targetId', 'questionText', 'framework', 'section1', 'section2',
+            'section3', 'section4', 'sourceType', 'confirmedTruthful',
+            'confidence', 'missingInformation', 'unsupportedClaims', 'deliveryTips', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(cardId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Practice Sessions & subcollections
+      match /sessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(sessionId) && isOwner(userId) && isVerified() &&
+          isValidSession(incoming(), userId) &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(sessionId) && isValidSession(incoming(), userId) && (
+          isAdmin() ||
+          (isOwner(userId) && isVerified() &&
+            incoming().userId == existing().userId &&
+            incoming().mode == existing().mode &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            (
+              // Active lifecycle transitions while not terminal
+              (existing().status != 'COMPLETED' &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'turnCount', 'durationSeconds', 'feedbackStatus',
+                  'selfAssessmentNote', 'selfAssessmentScore', 'overallScore', 'updatedAt'
+                ])) ||
+              // Post-completion: allow only feedback status / self assessment updates
+              (existing().status == 'COMPLETED' &&
+                incoming().status == 'COMPLETED' &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'feedbackStatus', 'selfAssessmentNote', 'selfAssessmentScore', 'overallScore', 'updatedAt'
+                ]))
+            )
+          )
+        );
+        allow delete: if isValidId(userId) && isValidId(sessionId) && (isOwner(userId) || isAdmin());
+
+        match /turns/{turnId} {
+          allow get: if isValidId(userId) && isValidId(sessionId) && isValidId(turnId) && (isOwner(userId) || isAdmin());
+          allow list: if isOwner(userId) || isAdmin();
+          allow create: if isValidId(userId) && isValidId(sessionId) && isValidId(turnId) &&
+            isOwner(userId) && isVerified() &&
+            isValidTurn(incoming(), userId, sessionId) &&
+            exists(/databases/$(database)/documents/users/$(userId)/sessions/$(sessionId)) &&
+            incoming().createdAt == request.time && incoming().updatedAt == request.time;
+          allow update: if isValidId(userId) && isValidId(sessionId) && isValidId(turnId) &&
+            isValidTurn(incoming(), userId, sessionId) &&
+            isOwner(userId) && isVerified() &&
+            incoming().userId == existing().userId &&
+            incoming().sessionId == existing().sessionId &&
+            incoming().originalText == existing().originalText &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['correctedText', 'updatedAt']);
+          allow delete: if isValidId(userId) && isValidId(sessionId) && isValidId(turnId) && (isOwner(userId) || isAdmin());
+        }
+
+        match /feedback/{reportId} {
+          allow get: if isValidId(userId) && isValidId(sessionId) && isValidId(reportId) && (isOwner(userId) || isAdmin());
+          allow list: if isOwner(userId) || isAdmin();
+          allow create: if isValidId(userId) && isValidId(sessionId) && isValidId(reportId) &&
+            isOwner(userId) && isVerified() &&
+            isValidFeedback(incoming(), userId, sessionId) &&
+            exists(/databases/$(database)/documents/users/$(userId)/sessions/$(sessionId)) &&
+            incoming().createdAt == request.time && incoming().updatedAt == request.time;
+          allow update: if isValidId(userId) && isValidId(sessionId) && isValidId(reportId) &&
+            isValidFeedback(incoming(), userId, sessionId) &&
+            isOwner(userId) && isVerified() &&
+            incoming().userId == existing().userId &&
+            incoming().sessionId == existing().sessionId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['userSelfReflection', 'updatedAt']);
+          allow delete: if isValidId(userId) && isValidId(sessionId) && isValidId(reportId) && (isOwner(userId) || isAdmin());
+        }
+      }
+
+      // Consent Records (append-only)
+      match /consentRecords/{consentId} {
+        allow get: if isValidId(userId) && isValidId(consentId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(consentId) && isOwner(userId) && isVerified() &&
+          isValidConsent(incoming(), userId) && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(consentId) && isAdmin();
+      }
+
+      // Usage Events (append-only)
+      match /usageEvents/{eventId} {
+        allow get: if isValidId(userId) && isValidId(eventId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(eventId) && isOwner(userId) && isVerified() &&
+          isValidUsageEvent(incoming(), userId) && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(eventId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Deletion Requests
+      match /deletionRequests/{requestId} {
+        allow get: if isValidId(userId) && isValidId(requestId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(requestId) && isOwner(userId) && isVerified() &&
+          isValidDeletionRequest(incoming(), userId) &&
+          incoming().status == 'requested' &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(requestId) && isValidDeletionRequest(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          existing().status != 'completed' &&
+          (isAdmin() || isOwner(userId)) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(requestId) && isAdmin();
+      }
+
+      // Support Tickets
+      match /supportTickets/{ticketId} {
+        allow get: if isValidId(userId) && isValidId(ticketId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(ticketId) && isOwner(userId) && isVerified() &&
+          isValidSupportTicket(incoming(), userId) &&
+          incoming().status == 'open' &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(ticketId) && isValidSupportTicket(incoming(), userId) &&
+          isAdmin() &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(ticketId) && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}

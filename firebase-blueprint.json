@@ -1,0 +1,361 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Candidate profile, preferences, plan metadata, and usage counters isolated per user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 320 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["candidate", "admin"] },
+        "plan": { "type": "string", "enum": ["free", "pro", "team"] },
+        "experienceLevel": { "type": "string", "enum": ["early", "mid", "senior", "staff", "executive", "career_switcher"] },
+        "location": { "type": "string", "maxLength": 120 },
+        "timeZone": { "type": "string", "maxLength": 64 },
+        "preferredLanguage": { "type": "string", "maxLength": 32 },
+        "targetRoles": { "type": "array", "description": "Bounded list up to 10 target role titles." },
+        "skills": { "type": "array", "description": "Bounded list up to 40 skills." },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "onboardingCompleted": { "type": "boolean" },
+        "transcriptRetentionDays": { "type": "number" },
+        "audioRetentionOptIn": { "type": "boolean" },
+        "modelTrainingOptIn": { "type": "boolean" },
+        "highContrast": { "type": "boolean" },
+        "largeText": { "type": "boolean" },
+        "reducedMotion": { "type": "boolean" },
+        "captionsEnabled": { "type": "boolean" },
+        "aiCallsUsed": { "type": "number" },
+        "mockSessionsUsed": { "type": "number" },
+        "speechMinutesUsed": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "plan", "onboardingCompleted", "createdAt", "updatedAt"]
+    },
+    "ResumeRecord": {
+      "title": "ResumeRecord",
+      "description": "Uploaded or pasted resume metadata and immutable parsed draft requiring explicit user confirmation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "mimeType": { "type": "string", "enum": ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain"] },
+        "sizeBytes": { "type": "number" },
+        "fileHash": { "type": "string", "maxLength": 128 },
+        "scanStatus": { "type": "string", "enum": ["clean", "rejected", "quarantined"] },
+        "version": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "confirmedByUser": { "type": "boolean" },
+        "rawText": { "type": "string", "maxLength": 25000 },
+        "extractedSummary": { "type": "string", "maxLength": 2000 },
+        "extractedSkills": { "type": "array", "description": "Up to 40 extracted skills." },
+        "extractedHighlights": { "type": "array", "description": "Up to 20 evidence-backed resume highlights." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fileName", "mimeType", "sizeBytes", "scanStatus", "version", "isActive", "confirmedByUser", "rawText", "createdAt", "updatedAt"]
+    },
+    "JobTarget": {
+      "title": "JobTarget",
+      "description": "Role-specific preparation container with versioned job description.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "company": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "seniority": { "type": "string", "enum": ["entry", "mid", "senior", "staff", "lead", "executive"] },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "interviewDate": { "type": "string", "maxLength": 32 },
+        "activeJdVersion": { "type": "number" },
+        "jdText": { "type": "string", "minLength": 1, "maxLength": 25000 },
+        "linkedResumeId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "company", "role", "seniority", "status", "activeJdVersion", "jdText", "createdAt", "updatedAt"]
+    },
+    "JobDescriptionVersion": {
+      "title": "JobDescriptionVersion",
+      "description": "Immutable snapshot of a job description bound to generated prep artifacts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "version": { "type": "number" },
+        "sourceText": { "type": "string", "minLength": 1, "maxLength": 25000 },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "targetId", "version", "sourceText", "createdAt"]
+    },
+    "PrepPlanItem": {
+      "title": "PrepPlanItem",
+      "description": "Actionable preparation plan item derived from resume + JD version.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "topicCluster": { "type": "string", "maxLength": 80 },
+        "activityType": { "type": "string", "enum": ["study", "answer_card", "mock_interview", "coding", "system_design", "case"] },
+        "estimatedMinutes": { "type": "number" },
+        "orderIndex": { "type": "number" },
+        "rationale": { "type": "string", "maxLength": 1000 },
+        "evidenceSource": { "type": "string", "enum": ["resume_grounded", "jd_requirement", "general_advice"] },
+        "status": { "type": "string", "enum": ["pending", "completed", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "targetId", "title", "activityType", "estimatedMinutes", "orderIndex", "evidenceSource", "status", "createdAt", "updatedAt"]
+    },
+    "CuratedQuestion": {
+      "title": "CuratedQuestion",
+      "description": "Editorially managed question-bank catalog entry with provenance metadata.",
+      "type": "object",
+      "properties": {
+        "statement": { "type": "string", "minLength": 5, "maxLength": 1200 },
+        "category": { "type": "string", "enum": ["behavioral", "technical", "system_design", "case", "leadership"] },
+        "role": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "company": { "type": "string", "maxLength": 80 },
+        "seniority": { "type": "string", "enum": ["entry", "mid", "senior", "staff", "lead", "executive"] },
+        "competency": { "type": "string", "maxLength": 80 },
+        "difficulty": { "type": "string", "enum": ["foundational", "intermediate", "advanced"] },
+        "provenance": { "type": "string", "enum": ["editorial", "public_source_derived", "community_reported"] },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "version": { "type": "number" },
+        "exampleGuidance": { "type": "string", "maxLength": 2000 },
+        "tags": { "type": "array", "description": "Up to 8 tags." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["statement", "category", "role", "seniority", "difficulty", "provenance", "status", "version", "createdAt", "updatedAt"]
+    },
+    "CustomQuestion": {
+      "title": "CustomQuestion",
+      "description": "Candidate-private custom practice question attached to a job target.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "statement": { "type": "string", "minLength": 5, "maxLength": 1200 },
+        "category": { "type": "string", "enum": ["behavioral", "technical", "system_design", "case", "leadership"] },
+        "difficulty": { "type": "string", "enum": ["foundational", "intermediate", "advanced"] },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "statement", "category", "difficulty", "createdAt", "updatedAt"]
+    },
+    "SavedQuestion": {
+      "title": "SavedQuestion",
+      "description": "User bookmark, confidence rating, and private notes for a curated question.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "questionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "confidence": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "questionId", "confidence", "notes", "createdAt", "updatedAt"]
+    },
+    "AnswerCard": {
+      "title": "AnswerCard",
+      "description": "Reusable STAR or CARL answer draft clearly distinguishing verified candidate evidence from AI suggestions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "questionText": { "type": "string", "minLength": 3, "maxLength": 1200 },
+        "framework": { "type": "string", "enum": ["STAR", "CARL"] },
+        "section1": { "type": "string", "maxLength": 2500 },
+        "section2": { "type": "string", "maxLength": 2500 },
+        "section3": { "type": "string", "maxLength": 2500 },
+        "section4": { "type": "string", "maxLength": 2500 },
+        "sourceType": { "type": "string", "enum": ["candidate_authored", "ai_example_draft"] },
+        "confirmedTruthful": { "type": "boolean" },
+        "confidence": { "type": "string", "enum": ["low", "medium", "high"] },
+        "missingInformation": { "type": "array", "description": "Up to 10 missing info items." },
+        "unsupportedClaims": { "type": "array", "description": "Up to 10 unsupported claim warnings." },
+        "deliveryTips": { "type": "array", "description": "Up to 10 delivery tips." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "questionText", "framework", "sourceType", "confirmedTruthful", "createdAt", "updatedAt"]
+    },
+    "PracticeSession": {
+      "title": "PracticeSession",
+      "description": "Mock interview, coding, system-design, case, or permitted live-coaching session with state machine.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mode": { "type": "string", "enum": ["mock", "coding", "system_design", "case", "live_coach"] },
+        "interviewType": { "type": "string", "enum": ["behavioral", "technical", "system_design", "case", "leadership", "mixed"] },
+        "difficulty": { "type": "string", "enum": ["foundational", "intermediate", "advanced"] },
+        "persona": { "type": "string", "maxLength": 80 },
+        "language": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["CREATED", "READY", "ACTIVE", "PAUSED", "COMPLETING", "COMPLETED", "FAILED"] },
+        "targetQuestions": { "type": "number" },
+        "turnCount": { "type": "number" },
+        "durationSeconds": { "type": "number" },
+        "feedbackStatus": { "type": "string", "enum": ["none", "pending", "ready", "failed"] },
+        "consentConfirmed": { "type": "boolean" },
+        "audioStorageEnabled": { "type": "boolean" },
+        "selfAssessmentNote": { "type": "string", "maxLength": 1500 },
+        "selfAssessmentScore": { "type": "number" },
+        "overallScore": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "mode", "interviewType", "difficulty", "status", "targetQuestions", "turnCount", "feedbackStatus", "consentConfirmed", "audioStorageEnabled", "createdAt", "updatedAt"]
+    },
+    "SessionTurn": {
+      "title": "SessionTurn",
+      "description": "Immutable session turn preserving original transcript alongside optional user corrections.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sessionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sequence": { "type": "number" },
+        "speaker": { "type": "string", "enum": ["interviewer", "candidate", "coach"] },
+        "source": { "type": "string", "enum": ["text", "voice", "ai"] },
+        "originalText": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "correctedText": { "type": "string", "maxLength": 8000 },
+        "isFollowUp": { "type": "boolean" },
+        "timestampMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sessionId", "sequence", "speaker", "source", "originalText", "timestampMs", "createdAt", "updatedAt"]
+    },
+    "FeedbackReport": {
+      "title": "FeedbackReport",
+      "description": "Structured 7-dimension rubric report with textual evidence, strengths, gaps, and next exercise.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sessionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "overallScore": { "type": "number" },
+        "rubricScores": { "type": "array", "description": "Up to 10 rubric dimension objects." },
+        "strengths": { "type": "array", "description": "Up to 8 strength bullets." },
+        "gaps": { "type": "array", "description": "Up to 8 gap bullets." },
+        "deterministicChecks": { "type": "array", "description": "Up to 8 deterministic checks." },
+        "suggestedRewrite": { "type": "string", "maxLength": 3000 },
+        "nextExercise": { "type": "string", "maxLength": 1000 },
+        "userSelfReflection": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sessionId", "overallScore", "rubricScores", "strengths", "gaps", "suggestedRewrite", "nextExercise", "createdAt", "updatedAt"]
+    },
+    "ConsentRecord": {
+      "title": "ConsentRecord",
+      "description": "Append-only purpose-specific consent record with policy version and timestamp.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "purpose": { "type": "string", "enum": ["live_coaching", "audio_capture", "audio_retention", "model_training", "terms_policy", "screenshot_analysis"] },
+        "policyVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "action": { "type": "string", "enum": ["granted", "revoked", "declined"] },
+        "clientContext": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "purpose", "policyVersion", "action", "createdAt"]
+    },
+    "UsageEvent": {
+      "title": "UsageEvent",
+      "description": "Append-only metering event for AI calls, sessions, and speech minutes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "metric": { "type": "string", "enum": ["ai_generation", "mock_session", "speech_minute", "tech_review", "live_coach_prompt"] },
+        "quantity": { "type": "number" },
+        "detail": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "metric", "quantity", "createdAt"]
+    },
+    "DeletionRequest": {
+      "title": "DeletionRequest",
+      "description": "User-initiated privacy deletion workflow tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scope": { "type": "string", "enum": ["transcripts_only", "full_account"] },
+        "status": { "type": "string", "enum": ["requested", "completed", "cancelled"] },
+        "reason": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "scope", "status", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Minimal support request avoiding unnecessary private transcript exposure.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["billing", "technical", "privacy", "content", "accessibility"] },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["open", "in_review", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "FeatureFlags": {
+      "title": "FeatureFlags",
+      "description": "Admin-managed feature flags and emergency kill switches.",
+      "type": "object",
+      "properties": {
+        "liveCoachingEnabled": { "type": "boolean" },
+        "audioCaptureEnabled": { "type": "boolean" },
+        "aiGenerationEnabled": { "type": "boolean" },
+        "codingSandboxEnabled": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["liveCoachingEnabled", "audioCaptureEnabled", "aiGenerationEnabled", "codingSandboxEnabled", "updatedAt"]
+    },
+    "AuditEvent": {
+      "title": "AuditEvent",
+      "description": "Immutable append-only audit log for admin, privacy, and feature-flag actions.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "resourceType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "resourceId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "action", "resourceType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Trusted admin UID registry." },
+    "/config/{configId}": { "schema": { "$ref": "#/entities/FeatureFlags" }, "description": "Platform feature flags and kill switches." },
+    "/questions/{questionId}": { "schema": { "$ref": "#/entities/CuratedQuestion" }, "description": "Curated editorial question bank catalog." },
+    "/auditEvents/{eventId}": { "schema": { "$ref": "#/entities/AuditEvent" }, "description": "Append-only security and privacy audit trail." },
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Private candidate profile and settings." },
+    "/users/{userId}/resumes/{resumeId}": { "schema": { "$ref": "#/entities/ResumeRecord" }, "description": "Candidate resumes and parsed drafts." },
+    "/users/{userId}/jobTargets/{targetId}": { "schema": { "$ref": "#/entities/JobTarget" }, "description": "Job target preparation containers." },
+    "/users/{userId}/jobTargets/{targetId}/jdVersions/{versionId}": { "schema": { "$ref": "#/entities/JobDescriptionVersion" }, "description": "Immutable JD snapshots." },
+    "/users/{userId}/jobTargets/{targetId}/prepPlans/{planId}": { "schema": { "$ref": "#/entities/PrepPlanItem" }, "description": "Editable prep plan items." },
+    "/users/{userId}/customQuestions/{questionId}": { "schema": { "$ref": "#/entities/CustomQuestion" }, "description": "Candidate-private custom questions." },
+    "/users/{userId}/savedQuestions/{savedId}": { "schema": { "$ref": "#/entities/SavedQuestion" }, "description": "Bookmarked questions with notes." },
+    "/users/{userId}/answerCards/{cardId}": { "schema": { "$ref": "#/entities/AnswerCard" }, "description": "STAR/CARL answer library cards." },
+    "/users/{userId}/sessions/{sessionId}": { "schema": { "$ref": "#/entities/PracticeSession" }, "description": "Mock, technical, case, and live-coach sessions." },
+    "/users/{userId}/sessions/{sessionId}/turns/{turnId}": { "schema": { "$ref": "#/entities/SessionTurn" }, "description": "Session transcript turns." },
+    "/users/{userId}/sessions/{sessionId}/feedback/{reportId}": { "schema": { "$ref": "#/entities/FeedbackReport" }, "description": "Rubric-backed feedback reports." },
+    "/users/{userId}/consentRecords/{consentId}": { "schema": { "$ref": "#/entities/ConsentRecord" }, "description": "Purpose-specific consent audit history." },
+    "/users/{userId}/usageEvents/{eventId}": { "schema": { "$ref": "#/entities/UsageEvent" }, "description": "Append-only metered usage events." },
+    "/users/{userId}/deletionRequests/{requestId}": { "schema": { "$ref": "#/entities/DeletionRequest" }, "description": "Privacy deletion workflow records." },
+    "/users/{userId}/supportTickets/{ticketId}": { "schema": { "$ref": "#/entities/SupportTicket" }, "description": "Candidate support tickets." }
+  }
+}

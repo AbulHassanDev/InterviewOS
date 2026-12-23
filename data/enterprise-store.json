@@ -1,0 +1,947 @@
+{
+  "workspace": {
+    "id": "org_interviewos_ent",
+    "name": "InterviewOS Enterprise",
+    "domain": "interviewos.talent",
+    "planTier": "growth",
+    "seatLimit": 20,
+    "interviewCreditLimit": 250,
+    "interviewCreditsUsed": 42,
+    "renewalDate": "2027-01-16",
+    "billingEmail": "billing@interviewos.talent",
+    "requireWebcamConsent": true,
+    "adaptiveVerificationEnabled": true,
+    "members": [
+      {
+        "id": "mem_admin_1",
+        "name": "Elena Brooks",
+        "email": "elena.brooks@interviewos.talent",
+        "role": "admin",
+        "title": "VP of Talent Engineering",
+        "addedAt": "2026-11-08T10:28:15.871Z",
+        "active": true
+      },
+      {
+        "id": "mem_hm_2",
+        "name": "Marcus Chen",
+        "email": "marcus.chen@interviewos.talent",
+        "role": "hiring_manager",
+        "title": "Principal Systems Architect",
+        "addedAt": "2026-11-15T10:28:15.871Z",
+        "active": true
+      },
+      {
+        "id": "mem_rec_3",
+        "name": "Priya Nair",
+        "email": "priya.nair@interviewos.talent",
+        "role": "recruiter",
+        "title": "Senior Technical Recruiter",
+        "addedAt": "2026-12-01T10:28:15.871Z",
+        "active": true
+      },
+      {
+        "id": "mem_rec_4",
+        "name": "David Mercer",
+        "email": "david.mercer@interviewos.talent",
+        "role": "hiring_manager",
+        "title": "Director of Product Design",
+        "addedAt": "2026-12-09T10:28:15.871Z",
+        "active": true
+      }
+    ],
+    "billingAudit": [
+      {
+        "id": "aud_init_1",
+        "action": "PLAN_ACTIVE",
+        "actorName": "Elena Brooks",
+        "detail": "Growth plan active (20 seats, 250 monthly interview credits).",
+        "timestamp": "2026-11-23T10:28:15.871Z"
+      },
+      {
+        "id": "aud_init_2",
+        "action": "INTEGRITY_POLICY_UPDATED",
+        "actorName": "Marcus Chen",
+        "detail": "Enabled adaptive comprehension probes for large IDE paste bursts.",
+        "timestamp": "2026-12-11T10:28:15.871Z"
+      }
+    ]
+  },
+  "pipelines": [
+    {
+      "id": "pipe_fullstack_01",
+      "title": "Full-Stack Developer",
+      "department": "Product Engineering",
+      "seniority": "senior",
+      "track": "technical",
+      "persona": "Systems Architect",
+      "targetQuestions": 5,
+      "jdSummary": "Lead React/TypeScript frontend architecture, Node.js REST & WebSocket APIs, relational data modeling, authentication, and production performance tuning.",
+      "inviteCode": "fullstack-sr-9a4b",
+      "status": "active",
+      "createdBy": "Elena Brooks",
+      "createdAt": "2026-11-25T10:28:15.871Z",
+      "rubricDimensions": [
+        {
+          "id": "relevance",
+          "label": "Relevance",
+          "description": "Addresses the prompt constraints and target role expectations.",
+          "weight": 15
+        },
+        {
+          "id": "structure",
+          "label": "Structure",
+          "description": "Clear, logical flow and well-organized decomposition.",
+          "weight": 15
+        },
+        {
+          "id": "specificity",
+          "label": "Specificity",
+          "description": "Concrete decisions, tooling, ownership, and examples.",
+          "weight": 15
+        },
+        {
+          "id": "impact",
+          "label": "Impact",
+          "description": "Measured business or system outcomes and trade-offs.",
+          "weight": 15
+        },
+        {
+          "id": "technical_depth",
+          "label": "Technical Depth",
+          "description": "Correctness, complexity bounds, edge cases, and failure modes.",
+          "weight": 20
+        },
+        {
+          "id": "communication",
+          "label": "Communication",
+          "description": "Concise, collaborative explanation under follow-up probing.",
+          "weight": 10
+        },
+        {
+          "id": "grounding",
+          "label": "Integrity & Grounding",
+          "description": "Consistent reasoning verified during live comprehension probes.",
+          "weight": 10
+        }
+      ],
+      "integrityPolicy": {
+        "trackTabFocus": true,
+        "trackClipboardAndIde": true,
+        "trackSecondScreen": true,
+        "optionalWebcamPresence": true,
+        "adaptiveVerifyOnPaste": true
+      }
+    },
+    {
+      "id": "pipe_systems_02",
+      "title": "Systems Architect",
+      "department": "Core Infrastructure",
+      "seniority": "staff",
+      "track": "system_design",
+      "persona": "Systems Architect",
+      "targetQuestions": 5,
+      "jdSummary": "Design multi-region event-driven systems, high-throughput queues, graceful failover strategies, and tenant isolation controls.",
+      "inviteCode": "sysarch-st-4e1c",
+      "status": "active",
+      "createdBy": "Marcus Chen",
+      "createdAt": "2026-12-02T10:28:15.871Z",
+      "rubricDimensions": [
+        {
+          "id": "relevance",
+          "label": "Relevance",
+          "description": "Addresses the prompt constraints and target role expectations.",
+          "weight": 15
+        },
+        {
+          "id": "structure",
+          "label": "Structure",
+          "description": "Clear, logical flow and well-organized decomposition.",
+          "weight": 15
+        },
+        {
+          "id": "specificity",
+          "label": "Specificity",
+          "description": "Concrete decisions, tooling, ownership, and examples.",
+          "weight": 15
+        },
+        {
+          "id": "impact",
+          "label": "Impact",
+          "description": "Measured business or system outcomes and trade-offs.",
+          "weight": 15
+        },
+        {
+          "id": "technical_depth",
+          "label": "Technical Depth",
+          "description": "Correctness, complexity bounds, edge cases, and failure modes.",
+          "weight": 20
+        },
+        {
+          "id": "communication",
+          "label": "Communication",
+          "description": "Concise, collaborative explanation under follow-up probing.",
+          "weight": 10
+        },
+        {
+          "id": "grounding",
+          "label": "Integrity & Grounding",
+          "description": "Consistent reasoning verified during live comprehension probes.",
+          "weight": 10
+        }
+      ],
+      "integrityPolicy": {
+        "trackTabFocus": true,
+        "trackClipboardAndIde": true,
+        "trackSecondScreen": true,
+        "optionalWebcamPresence": true,
+        "adaptiveVerifyOnPaste": true
+      }
+    },
+    {
+      "id": "pipe_designer_03",
+      "title": "Product Designer",
+      "department": "Design",
+      "seniority": "senior",
+      "track": "case",
+      "persona": "Hiring Manager",
+      "targetQuestions": 4,
+      "jdSummary": "Own enterprise SaaS workflow design, interactive prototyping, design system governance, and WCAG AA accessibility reviews.",
+      "inviteCode": "designer-sr-7d2f",
+      "status": "active",
+      "createdBy": "David Mercer",
+      "createdAt": "2026-12-06T10:28:15.871Z",
+      "rubricDimensions": [
+        {
+          "id": "relevance",
+          "label": "Relevance",
+          "description": "Addresses the prompt constraints and target role expectations.",
+          "weight": 15
+        },
+        {
+          "id": "structure",
+          "label": "Structure",
+          "description": "Clear, logical flow and well-organized decomposition.",
+          "weight": 15
+        },
+        {
+          "id": "specificity",
+          "label": "Specificity",
+          "description": "Concrete decisions, tooling, ownership, and examples.",
+          "weight": 15
+        },
+        {
+          "id": "impact",
+          "label": "Impact",
+          "description": "Measured business or system outcomes and trade-offs.",
+          "weight": 15
+        },
+        {
+          "id": "technical_depth",
+          "label": "Technical Depth",
+          "description": "Correctness, complexity bounds, edge cases, and failure modes.",
+          "weight": 20
+        },
+        {
+          "id": "communication",
+          "label": "Communication",
+          "description": "Concise, collaborative explanation under follow-up probing.",
+          "weight": 10
+        },
+        {
+          "id": "grounding",
+          "label": "Integrity & Grounding",
+          "description": "Consistent reasoning verified during live comprehension probes.",
+          "weight": 10
+        }
+      ],
+      "integrityPolicy": {
+        "trackTabFocus": true,
+        "trackClipboardAndIde": false,
+        "trackSecondScreen": true,
+        "optionalWebcamPresence": true,
+        "adaptiveVerifyOnPaste": false
+      }
+    },
+    {
+      "id": "pipe_backend_04",
+      "title": "Backend Engineer",
+      "department": "Platform",
+      "seniority": "senior",
+      "track": "technical",
+      "persona": "Systems Architect",
+      "targetQuestions": 5,
+      "jdSummary": "Build low-latency distributed APIs, idempotent webhook processors, rate limiters, and PostgreSQL indexing pipelines.",
+      "inviteCode": "backend-sr-2c8a",
+      "status": "active",
+      "createdBy": "Priya Nair",
+      "createdAt": "2026-12-14T10:28:15.871Z",
+      "rubricDimensions": [
+        {
+          "id": "relevance",
+          "label": "Relevance",
+          "description": "Addresses the prompt constraints and target role expectations.",
+          "weight": 15
+        },
+        {
+          "id": "structure",
+          "label": "Structure",
+          "description": "Clear, logical flow and well-organized decomposition.",
+          "weight": 15
+        },
+        {
+          "id": "specificity",
+          "label": "Specificity",
+          "description": "Concrete decisions, tooling, ownership, and examples.",
+          "weight": 15
+        },
+        {
+          "id": "impact",
+          "label": "Impact",
+          "description": "Measured business or system outcomes and trade-offs.",
+          "weight": 15
+        },
+        {
+          "id": "technical_depth",
+          "label": "Technical Depth",
+          "description": "Correctness, complexity bounds, edge cases, and failure modes.",
+          "weight": 20
+        },
+        {
+          "id": "communication",
+          "label": "Communication",
+          "description": "Concise, collaborative explanation under follow-up probing.",
+          "weight": 10
+        },
+        {
+          "id": "grounding",
+          "label": "Integrity & Grounding",
+          "description": "Consistent reasoning verified during live comprehension probes.",
+          "weight": 10
+        }
+      ],
+      "integrityPolicy": {
+        "trackTabFocus": true,
+        "trackClipboardAndIde": true,
+        "trackSecondScreen": true,
+        "optionalWebcamPresence": true,
+        "adaptiveVerifyOnPaste": true
+      }
+    }
+  ],
+  "candidates": [
+    {
+      "id": "cand_01",
+      "pipelineId": "pipe_fullstack_01",
+      "pipelineTitle": "Full-Stack Developer",
+      "candidateName": "Maya Lin",
+      "candidateEmail": "maya.lin@example.dev",
+      "status": "completed",
+      "decision": "shortlisted",
+      "overallScore": 91,
+      "durationSeconds": 1420,
+      "submittedAt": "2026-12-22T10:28:15.871Z",
+      "personaUsed": "Systems Architect",
+      "rubricScores": [
+        {
+          "dimension": "Relevance",
+          "score": 5,
+          "weight": 15,
+          "evidenceQuote": "Directly scoped auth token refresh, optimistic UI rollback, and p95 latency budgets.",
+          "note": "Sharp alignment with full-stack scope."
+        },
+        {
+          "dimension": "Structure",
+          "score": 5,
+          "weight": 15,
+          "evidenceQuote": "Laid out client state machine before schema constraints and failure recovery.",
+          "note": "Clean top-down breakdown."
+        },
+        {
+          "dimension": "Specificity",
+          "score": 4,
+          "weight": 15,
+          "evidenceQuote": "Used composite index (tenant_id, created_at) and React transition boundaries.",
+          "note": "Concrete production details."
+        },
+        {
+          "dimension": "Impact",
+          "score": 5,
+          "weight": 15,
+          "evidenceQuote": "Reduced checkout API p95 from 840ms to 190ms under 3x peak load.",
+          "note": "Clear, grounded metrics."
+        },
+        {
+          "dimension": "Technical Depth",
+          "score": 5,
+          "weight": 20,
+          "evidenceQuote": "Identified stale-closure race in WebSocket reconnection and added monotonic sequence IDs.",
+          "note": "Strong systems rigor."
+        },
+        {
+          "dimension": "Communication",
+          "score": 4,
+          "weight": 10,
+          "evidenceQuote": "Answered follow-up probes directly in under 45 seconds each.",
+          "note": "Concise and collaborative."
+        },
+        {
+          "dimension": "Integrity & Grounding",
+          "score": 5,
+          "weight": 10,
+          "evidenceQuote": "Typed solution iteratively and explained each edge case unprompted.",
+          "note": "Consistent authentic authorship."
+        }
+      ],
+      "strengths": [
+        "Strong end-to-end debugging intuition across React state and SQL query plans.",
+        "Clearly articulated failure modes and rollback strategy before coding."
+      ],
+      "gaps": [
+        "Could expand on multi-region read-replica lag mitigation during failover."
+      ],
+      "transcript": [
+        {
+          "speaker": "interviewer",
+          "text": "Walk me through how you would prevent duplicate mutations when a flaky client retries a POST request.",
+          "timestampSec": 18
+        },
+        {
+          "speaker": "candidate",
+          "text": "I require an Idempotency-Key header generated per user action, persisted atomically with the request hash and status in a unique tenant-scoped table. Retries return the cached result or 409 if the payload differs.",
+          "timestampSec": 49
+        },
+        {
+          "speaker": "interviewer",
+          "text": "What happens if the server crashes after committing the domain row but before saving the idempotency response?",
+          "timestampSec": 112
+        },
+        {
+          "speaker": "candidate",
+          "text": "Wrap both inserts inside the same database transaction, and drive side-effects like webhooks from a transactional outbox table processed by an idempotent worker.",
+          "timestampSec": 146
+        }
+      ],
+      "codeArtifact": "// Idempotent request handler sketch\nexport async function createOrder(req, db) {\n  const key = req.headers['idempotency-key'];\n  return db.tx(async (tx) => {\n    const existing = await tx.findIdempotency(req.tenantId, key);\n    if (existing) return existing.response;\n    const order = await tx.insertOrder(req.body);\n    await tx.insertOutbox('order.created', order.id);\n    await tx.saveIdempotency(req.tenantId, key, order);\n    return order;\n  });\n}",
+      "integrityReport": {
+        "score": 97,
+        "riskLevel": "low",
+        "consentCapturedAt": "2026-12-22T10:28:15.871Z",
+        "webcamOptedIn": true,
+        "audioMonitoringEnabled": true,
+        "summary": "Highly consistent live session signals. Incremental typing observed in IDE with zero unverified paste bursts and steady single-person presence.",
+        "reviewerGuidance": "Ready for final hiring manager calibration — no integrity follow-up required.",
+        "events": [
+          {
+            "id": "ev_m1",
+            "type": "tab_blur",
+            "severity": "low",
+            "timestampSec": 640,
+            "occurredAt": "2026-12-22T10:28:15.871Z",
+            "title": "Brief window focus switch (3s)",
+            "context": "Single short focus change midway through the session; immediately returned to interview room.",
+            "durationSec": 3
+          }
+        ],
+        "counts": {
+          "tabSwitches": 1,
+          "pasteBursts": 0,
+          "codeInjections": 0,
+          "presenceFlags": 0,
+          "audioAnomalies": 0,
+          "verificationProbes": 0
+        }
+      }
+    },
+    {
+      "id": "cand_02",
+      "pipelineId": "pipe_fullstack_01",
+      "pipelineTitle": "Full-Stack Developer",
+      "candidateName": "Jordan Vance",
+      "candidateEmail": "jordan.vance@example.dev",
+      "status": "completed",
+      "decision": "review_needed",
+      "overallScore": 84,
+      "durationSeconds": 1290,
+      "submittedAt": "2026-12-21T10:28:15.871Z",
+      "personaUsed": "Systems Architect",
+      "rubricScores": [
+        {
+          "dimension": "Relevance",
+          "score": 4,
+          "weight": 15,
+          "evidenceQuote": "Covered API pagination and frontend caching strategies.",
+          "note": "On topic throughout."
+        },
+        {
+          "dimension": "Structure",
+          "score": 4,
+          "weight": 15,
+          "evidenceQuote": "Organized response into schema, endpoint contract, and UI state.",
+          "note": "Well structured."
+        },
+        {
+          "dimension": "Specificity",
+          "score": 4,
+          "weight": 15,
+          "evidenceQuote": "Provided cursor-based pagination implementation in TypeScript.",
+          "note": "Solid implementation snippet."
+        },
+        {
+          "dimension": "Impact",
+          "score": 4,
+          "weight": 15,
+          "evidenceQuote": "Cited lower memory overhead vs offset queries.",
+          "note": "Accurate qualitative impact."
+        },
+        {
+          "dimension": "Technical Depth",
+          "score": 4,
+          "weight": 20,
+          "evidenceQuote": "Handled tie-breaker sorting after interviewer follow-up.",
+          "note": "Needed probing on duplicate timestamps."
+        },
+        {
+          "dimension": "Communication",
+          "score": 4,
+          "weight": 10,
+          "evidenceQuote": "Measured tone, though slightly paused before answering probe.",
+          "note": "Adequate clarity."
+        },
+        {
+          "dimension": "Integrity & Grounding",
+          "score": 3,
+          "weight": 10,
+          "evidenceQuote": "Large code block pasted into IDE; explained core logic but hesitated on edge-case probe.",
+          "note": "Human review recommended."
+        }
+      ],
+      "strengths": [
+        "Clean cursor pagination abstraction and readable TypeScript style."
+      ],
+      "gaps": [
+        "Hesitated when explaining how the pasted snippet handles equal `created_at` timestamps."
+      ],
+      "transcript": [
+        {
+          "speaker": "interviewer",
+          "text": "Implement cursor-based pagination in the IDE for a high-churn feed.",
+          "timestampSec": 310
+        },
+        {
+          "speaker": "candidate",
+          "text": "Sure, I will put a helper function in the editor now.",
+          "timestampSec": 332
+        },
+        {
+          "speaker": "interviewer",
+          "text": "I noticed a complete function appeared quickly — walk me through why line 6 compares both created_at and id, and what happens if a row is deleted between pages?",
+          "timestampSec": 398
+        },
+        {
+          "speaker": "candidate",
+          "text": "Right, the tuple comparison keeps ordering deterministic when timestamps match. Deletions just skip that record instead of shifting every row like OFFSET would.",
+          "timestampSec": 422
+        }
+      ],
+      "codeArtifact": "function buildCursorFilter(cursor?: { createdAt: string; id: string }) {\n  if (!cursor) return undefined;\n  return {\n    OR: [\n      { createdAt: { lt: new Date(cursor.createdAt) } },\n      { createdAt: new Date(cursor.createdAt), id: { lt: cursor.id } },\n    ],\n  };\n}",
+      "integrityReport": {
+        "score": 64,
+        "riskLevel": "medium",
+        "consentCapturedAt": "2026-12-21T10:28:15.871Z",
+        "webcamOptedIn": true,
+        "audioMonitoringEnabled": true,
+        "summary": "Multiple focus switches coincided with a 286-character clipboard paste into the IDE. An adaptive verification probe was triggered; candidate explained the tuple tie-breaker accurately after a brief pause.",
+        "reviewerGuidance": "Do not auto-reject. Review the 06:08 paste event alongside the live verification reply and consider a 15-minute live pairing follow-up.",
+        "events": [
+          {
+            "id": "ev_j1",
+            "type": "tab_blur",
+            "severity": "medium",
+            "timestampSec": 344,
+            "occurredAt": "2026-12-21T10:28:15.871Z",
+            "title": "Window focus lost (19s)",
+            "context": "Switched away from browser during the coding prompt immediately prior to pasting.",
+            "durationSec": 19
+          },
+          {
+            "id": "ev_j2",
+            "type": "paste_burst",
+            "severity": "high",
+            "timestampSec": 368,
+            "occurredAt": "2026-12-21T10:28:15.871Z",
+            "title": "Large IDE paste burst (286 chars)",
+            "context": "Non-incremental code block inserted in one clipboard event.",
+            "snippet": "function buildCursorFilter(cursor?: { createdAt: string; id: string }) ..."
+          },
+          {
+            "id": "ev_j3",
+            "type": "adaptive_verification_asked",
+            "severity": "low",
+            "timestampSec": 398,
+            "occurredAt": "2026-12-21T10:28:15.871Z",
+            "title": "Adaptive comprehension probe triggered",
+            "context": "AI interviewer asked candidate to justify deterministic tuple ordering and deletion edge case."
+          },
+          {
+            "id": "ev_j4",
+            "type": "second_screen",
+            "severity": "low",
+            "timestampSec": 10,
+            "occurredAt": "2026-12-21T10:28:15.871Z",
+            "title": "Extended display detected",
+            "context": "Browser reported multi-monitor setup at consent check (common for developers; contextual only)."
+          }
+        ],
+        "counts": {
+          "tabSwitches": 2,
+          "pasteBursts": 1,
+          "codeInjections": 1,
+          "presenceFlags": 0,
+          "audioAnomalies": 0,
+          "verificationProbes": 1
+        }
+      }
+    },
+    {
+      "id": "cand_03",
+      "pipelineId": "pipe_systems_02",
+      "pipelineTitle": "Systems Architect",
+      "candidateName": "Priya Deshmukh",
+      "candidateEmail": "priya.d@example.dev",
+      "status": "completed",
+      "decision": "advance",
+      "overallScore": 93,
+      "durationSeconds": 1680,
+      "submittedAt": "2026-12-20T10:28:15.871Z",
+      "personaUsed": "Systems Architect",
+      "rubricScores": [
+        {
+          "dimension": "Relevance",
+          "score": 5,
+          "weight": 15,
+          "evidenceQuote": "Quantified write fan-out and SLO error budgets in the opening 2 minutes.",
+          "note": "Executive-grade framing."
+        },
+        {
+          "dimension": "Structure",
+          "score": 5,
+          "weight": 15,
+          "evidenceQuote": "Separated ingestion, storage, replication, and chaos testing cleanly.",
+          "note": "Exemplary clarity."
+        },
+        {
+          "dimension": "Specificity",
+          "score": 5,
+          "weight": 15,
+          "evidenceQuote": "Detailed quorum settings and dead-letter replay bounds.",
+          "note": "Deep distributed fluency."
+        },
+        {
+          "dimension": "Impact",
+          "score": 4,
+          "weight": 15,
+          "evidenceQuote": "Outlined infrastructure cost savings from hot/cold tiering.",
+          "note": "Balanced engineering & FinOps."
+        },
+        {
+          "dimension": "Technical Depth",
+          "score": 5,
+          "weight": 20,
+          "evidenceQuote": "Correctly analyzed split-brain fencing tokens and clock skew.",
+          "note": "Principal-level bar."
+        },
+        {
+          "dimension": "Communication",
+          "score": 5,
+          "weight": 10,
+          "evidenceQuote": "Crisp synthesis of trade-offs without over-engineering.",
+          "note": "Outstanding."
+        },
+        {
+          "dimension": "Integrity & Grounding",
+          "score": 5,
+          "weight": 10,
+          "evidenceQuote": "Continuous presence, natural speech cadence, zero suspicious events.",
+          "note": "Verified authentic session."
+        }
+      ],
+      "strengths": [
+        "Deep mastery of failure-mode engineering and multi-region consistency trade-offs.",
+        "Natural, unscripted whiteboarding flow with zero integrity concerns."
+      ],
+      "gaps": [
+        "Brief coverage of GDPR regional key rotation timing."
+      ],
+      "transcript": [
+        {
+          "speaker": "interviewer",
+          "text": "How do you prevent zombie leaders from corrupting writes during a network partition?",
+          "timestampSec": 420
+        },
+        {
+          "speaker": "candidate",
+          "text": "Use monotonically increasing fencing tokens issued by the consensus store, and enforce token checks at the storage layer itself rather than trusting the lease holder.",
+          "timestampSec": 455
+        }
+      ],
+      "integrityReport": {
+        "score": 99,
+        "riskLevel": "low",
+        "consentCapturedAt": "2026-12-20T10:28:15.871Z",
+        "webcamOptedIn": true,
+        "audioMonitoringEnabled": true,
+        "summary": "Clean authenticity profile. Continuous single-face presence, steady speaking rhythm, and organic whiteboard progression.",
+        "reviewerGuidance": "Strong advance recommendation.",
+        "events": [],
+        "counts": {
+          "tabSwitches": 0,
+          "pasteBursts": 0,
+          "codeInjections": 0,
+          "presenceFlags": 0,
+          "audioAnomalies": 0,
+          "verificationProbes": 0
+        }
+      }
+    },
+    {
+      "id": "cand_04",
+      "pipelineId": "pipe_designer_03",
+      "pipelineTitle": "Product Designer",
+      "candidateName": "Sofia Alvarez",
+      "candidateEmail": "sofia.a@example.design",
+      "status": "completed",
+      "decision": "shortlisted",
+      "overallScore": 88,
+      "durationSeconds": 1180,
+      "submittedAt": "2026-12-19T10:28:15.871Z",
+      "personaUsed": "Hiring Manager",
+      "rubricScores": [
+        {
+          "dimension": "Relevance",
+          "score": 5,
+          "weight": 15,
+          "evidenceQuote": "Mapped enterprise approval bottlenecks directly to redesigned triage view.",
+          "note": "Strong product sense."
+        },
+        {
+          "dimension": "Structure",
+          "score": 4,
+          "weight": 15,
+          "evidenceQuote": "Walked through research synthesis, low-fi pivots, and usability metrics.",
+          "note": "Cohesive narrative."
+        },
+        {
+          "dimension": "Specificity",
+          "score": 4,
+          "weight": 15,
+          "evidenceQuote": "Cited WCAG AA contrast audits and keyboard focus traps fixed.",
+          "note": "High craft bar."
+        },
+        {
+          "dimension": "Impact",
+          "score": 5,
+          "weight": 15,
+          "evidenceQuote": "Cut reviewer time-to-decision from 9 minutes to 3.4 minutes.",
+          "note": "Compelling outcome."
+        },
+        {
+          "dimension": "Technical Depth",
+          "score": 4,
+          "weight": 15,
+          "evidenceQuote": "Scoped design tokens cleanly with engineering.",
+          "note": "Pragmatic collaboration."
+        },
+        {
+          "dimension": "Communication",
+          "score": 5,
+          "weight": 15,
+          "evidenceQuote": "Warm, articulate, and responsive to critique.",
+          "note": "Excellent stakeholder fit."
+        },
+        {
+          "dimension": "Integrity & Grounding",
+          "score": 5,
+          "weight": 10,
+          "evidenceQuote": "Consistent first-person ownership across follow-ups.",
+          "note": "Clean session."
+        }
+      ],
+      "strengths": [
+        "Strong accessibility instincts and crisp outcome storytelling."
+      ],
+      "gaps": [
+        "Share quantitative cohort retention delta post-launch."
+      ],
+      "transcript": [
+        {
+          "speaker": "interviewer",
+          "text": "Tell me about a time you simplified an overly complex enterprise screen.",
+          "timestampSec": 45
+        },
+        {
+          "speaker": "candidate",
+          "text": "Our compliance console had 14 nested tabs. I consolidated into 4 decision-first views backed by progressive disclosure and keyboard shortcuts.",
+          "timestampSec": 88
+        }
+      ],
+      "integrityReport": {
+        "score": 96,
+        "riskLevel": "low",
+        "consentCapturedAt": "2026-12-19T10:28:15.871Z",
+        "webcamOptedIn": false,
+        "audioMonitoringEnabled": true,
+        "summary": "Candidate opted out of webcam presence (audio + focus telemetry only). Zero focus switches or anomalies recorded.",
+        "reviewerGuidance": "No integrity concerns; ready for portfolio deep dive.",
+        "events": [],
+        "counts": {
+          "tabSwitches": 0,
+          "pasteBursts": 0,
+          "codeInjections": 0,
+          "presenceFlags": 0,
+          "audioAnomalies": 0,
+          "verificationProbes": 0
+        }
+      }
+    },
+    {
+      "id": "cand_05",
+      "pipelineId": "pipe_backend_04",
+      "pipelineTitle": "Backend Engineer",
+      "candidateName": "Marcus Sterling",
+      "candidateEmail": "m.sterling@example.dev",
+      "status": "completed",
+      "decision": "review_needed",
+      "overallScore": 76,
+      "durationSeconds": 1120,
+      "submittedAt": "2026-12-18T10:28:15.871Z",
+      "personaUsed": "Systems Architect",
+      "rubricScores": [
+        {
+          "dimension": "Relevance",
+          "score": 4,
+          "weight": 15,
+          "evidenceQuote": "Discussed token bucket rate limiting in Redis.",
+          "note": "Relevant framing."
+        },
+        {
+          "dimension": "Structure",
+          "score": 3,
+          "weight": 15,
+          "evidenceQuote": "Jumped directly to Lua code before clarifying burst requirements.",
+          "note": "Needs stronger scoping."
+        },
+        {
+          "dimension": "Specificity",
+          "score": 4,
+          "weight": 15,
+          "evidenceQuote": "Detailed atomic INCR/EXPIRE behavior.",
+          "note": "Good Redis specifics."
+        },
+        {
+          "dimension": "Impact",
+          "score": 3,
+          "weight": 15,
+          "evidenceQuote": "Limited discussion of latency budget under failover.",
+          "note": "Needs quantification."
+        },
+        {
+          "dimension": "Technical Depth",
+          "score": 4,
+          "weight": 20,
+          "evidenceQuote": "Handled clock drift once prompted.",
+          "note": "Solid fundamentals."
+        },
+        {
+          "dimension": "Communication",
+          "score": 3,
+          "weight": 10,
+          "evidenceQuote": "Noticeable background murmur and delayed replies on probes.",
+          "note": "Flagged for human check."
+        },
+        {
+          "dimension": "Integrity & Grounding",
+          "score": 2,
+          "weight": 10,
+          "evidenceQuote": "Multiple tab switches, absent-face intervals, and large code injection.",
+          "note": "Requires live panel verification."
+        }
+      ],
+      "strengths": [
+        "Good theoretical grasp of Redis atomic rate limiters."
+      ],
+      "gaps": [
+        "Needs live, unassisted walkthrough of distributed failover trade-offs."
+      ],
+      "transcript": [
+        {
+          "speaker": "interviewer",
+          "text": "How does your rate limiter behave when Redis fails over mid-window?",
+          "timestampSec": 520
+        },
+        {
+          "speaker": "candidate",
+          "text": "We can fall back to fail-open mode locally to avoid blocking healthy traffic while emitting alerts.",
+          "timestampSec": 562
+        }
+      ],
+      "integrityReport": {
+        "score": 41,
+        "riskLevel": "high",
+        "consentCapturedAt": "2026-12-18T10:28:15.871Z",
+        "webcamOptedIn": true,
+        "audioMonitoringEnabled": true,
+        "summary": "Multiple concurrent integrity flags observed: 4 extended window focus losses, 2 rapid IDE code injections, and brief secondary voice/audio anomalies. Signals are contextual indicators only and require human judgment.",
+        "reviewerGuidance": "Recommend a live synchronous technical round with an engineer before advancing.",
+        "events": [
+          {
+            "id": "ev_ms1",
+            "type": "tab_blur",
+            "severity": "high",
+            "timestampSec": 185,
+            "occurredAt": "2026-12-18T10:28:15.871Z",
+            "title": "Extended focus loss (34s)",
+            "context": "Browser tab remained hidden while a complex rate-limiter question was active.",
+            "durationSec": 34
+          },
+          {
+            "id": "ev_ms2",
+            "type": "code_injection",
+            "severity": "high",
+            "timestampSec": 224,
+            "occurredAt": "2026-12-18T10:28:15.871Z",
+            "title": "Non-linear code injection (+412 chars / 0.4s)",
+            "context": "Full Lua script inserted instantaneously rather than typed incrementally.",
+            "snippet": "local current = redis.call(\"GET\", KEYS[1]) ..."
+          },
+          {
+            "id": "ev_ms3",
+            "type": "face_absent",
+            "severity": "medium",
+            "timestampSec": 410,
+            "occurredAt": "2026-12-18T10:28:15.871Z",
+            "title": "Face absent from frame (12s)",
+            "context": "Local webcam detector reported no primary face while audio remained active.",
+            "durationSec": 12
+          },
+          {
+            "id": "ev_ms4",
+            "type": "audio_anomaly",
+            "severity": "medium",
+            "timestampSec": 530,
+            "occurredAt": "2026-12-18T10:28:15.871Z",
+            "title": "Elevated off-mic audio energy spike",
+            "context": "Sustained ambient/secondary voice energy spike detected prior to reply."
+          }
+        ],
+        "counts": {
+          "tabSwitches": 4,
+          "pasteBursts": 2,
+          "codeInjections": 2,
+          "presenceFlags": 2,
+          "audioAnomalies": 1,
+          "verificationProbes": 1
+        }
+      }
+    }
+  ]
+}
